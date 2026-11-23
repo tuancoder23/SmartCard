@@ -1,0 +1,43 @@
+# Build outputs
+target/
+out/
+build/
+dist/
+*.class
+*.cap
+*.exp
+*.jca
+
+# IDE and operating-system files
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+.DS_Store
+Thumbs.db
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+~$*
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+application-local.properties
+application-local.yml
+application-local.yaml
+secrets/
+*.jks
+*.p12
+*.pem
+*.key
+
+# Local database artifacts and dumps
+*.sql.gz
+*.dump
+
