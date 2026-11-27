@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.smartcard.equipment.controller.DashboardController"
+            styleClass="app-root">
+    <left>
+        <VBox prefWidth="286.0" spacing="18.0" styleClass="sidebar">
+            <padding>
+                <Insets top="30.0" right="24.0" bottom="24.0" left="24.0"/>
+            </padding>
+            <Label text="SMART CARD" styleClass="brand-kicker"/>
+            <Label text="Equipment&#10;Management" styleClass="brand-title"/>
+            <Label text="Desktop MVP" styleClass="brand-subtitle"/>
+
+            <Separator/>
+
+            <VBox spacing="8.0" styleClass="sidebar-card">
+                <Label text="TRẠNG THÁI THẺ" styleClass="sidebar-caption"/>
+                <Label fx:id="connectionStatusLabel" text="Chưa kết nối"
+                       styleClass="connection-pill, connection-offline"/>
+                <Label text="Reader" styleClass="metadata-label"/>
+                <Label fx:id="connectedReaderLabel" text="—" wrapText="true"
+                       styleClass="metadata-value"/>
+                <Label text="Mã thẻ" styleClass="metadata-label"/>
+                <Label fx:id="cardIdLabel" text="—" wrapText="true"
+                       styleClass="metadata-value, monospace"/>
+                <Label text="Hồ sơ" styleClass="metadata-label"/>
+                <Label fx:id="profileStatusLabel" text="Chưa kiểm tra" wrapText="true"
+                       styleClass="metadata-value"/>
+            </VBox>
+
+            <Region VBox.vgrow="ALWAYS"/>
+        </VBox>
+    </left>
+
+    <center>
+        <VBox spacing="18.0" styleClass="content-shell">
+            <padding>
+                <Insets top="24.0" right="28.0" bottom="24.0" left="28.0"/>
+            </padding>
+
+            <HBox alignment="CENTER_LEFT" spacing="12.0">
+                <VBox spacing="3.0">
+                    <Label text="Bảng điều khiển Smart Card" styleClass="page-title"/>
+                    <Label text="Kết nối PC/SC và thao tác trực tiếp với Applet"
+                           styleClass="page-subtitle"/>
+                </VBox>
+                <Region HBox.hgrow="ALWAYS"/>
+                <ProgressIndicator fx:id="progressIndicator" visible="false"
+                                   prefWidth="28.0" prefHeight="28.0"/>
+            </HBox>
+
+            <HBox alignment="CENTER_LEFT" spacing="10.0" styleClass="connection-bar">
+                <Label text="PC/SC reader" styleClass="field-label"/>
+                <ComboBox fx:id="readerComboBox" promptText="Chọn reader"
+                          prefWidth="310.0" HBox.hgrow="ALWAYS"/>
+                <Button fx:id="refreshReadersButton" text="Làm mới"
+                        onAction="#refreshReaders" styleClass="button, secondary-button"/>
+                <Button fx:id="connectButton" text="Kết nối"
+                        onAction="#connectCard" styleClass="button, primary-button"/>
+                <Button fx:id="disconnectButton" text="Ngắt kết nối"
+                        onAction="#disconnectCard" styleClass="button, danger-button"/>
+            </HBox>
+
+            <Label fx:id="operationStatusLabel" text="Sẵn sàng"
+                   wrapText="true" styleClass="operation-status, status-info"/>
+
+            <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS" styleClass="main-tabs">
+                <tabs>
+                    <Tab text="Smart Card">
+                        <ScrollPane fitToWidth="true" styleClass="tab-scroll">
+                            <content>
+                                <VBox fx:id="cardActionsPane" spacing="18.0" styleClass="tab-content">
+                                    <Label text="Thông tin và trạng thái Applet" styleClass="section-title"/>
+                                    <Label text="Các lệnh bên dưới chỉ hoạt động sau khi SELECT Applet thành công."
+                                           wrapText="true" styleClass="section-description"/>
+                                    <HBox spacing="12.0">
+                                        <Button text="Đọc mã thẻ" onAction="#readCardId"
+                                                styleClass="button, primary-button"/>
+                                        <Button text="Kiểm tra trạng thái hồ sơ"
+                                                onAction="#readProfileStatus"
+                                                styleClass="button, secondary-button"/>
+                                    </HBox>
+                                    <VBox spacing="6.0" styleClass="info-card">
+                                        <Label text="Luồng kết nối" styleClass="card-title"/>
+                                        <Label text="Reader → Card → SELECT F0000000010100 → APDU nghiệp vụ"
+                                               wrapText="true" styleClass="card-body, monospace"/>
+                                    </VBox>
+                                </VBox>
+                            </content>
+                        </ScrollPane>
+                    </Tab>
+
+                    <Tab text="PIN">
+                        <ScrollPane fitToWidth="true" styleClass="tab-scroll">
+                            <content>
+                                <VBox fx:id="pinActionsPane" spacing="22.0" styleClass="tab-content">
+                                    <VBox spacing="10.0" styleClass="form-card">
+                                        <Label text="Xác thực PIN" styleClass="section-title"/>
+                                        <Label text="PIN phải gồm đúng 6 chữ số và sẽ được xóa khỏi form sau thao tác."
+                                               wrapText="true" styleClass="section-description"/>
+                                        <HBox alignment="CENTER_LEFT" spacing="10.0">
+                                            <PasswordField fx:id="verifyPinField"
+                                                           promptText="6 chữ số" prefWidth="240.0"/>
+                                            <Button text="Xác thực PIN" onAction="#verifyPin"
+                                                    styleClass="button, primary-button"/>
+                                            <Button text="Kiểm tra số lần thử"
+                                                    onAction="#readPinRetries"
+                                                    styleClass="button, secondary-button"/>
+                                            <Label text="Còn lại:" styleClass="field-label"/>
+                                            <Label fx:id="pinRetriesLabel" text="—"
+                                                   styleClass="metric-value"/>
+                                        </HBox>
+                                    </VBox>
+
+                                    <VBox spacing="10.0" styleClass="form-card">
+                                        <Label text="Đổi PIN" styleClass="section-title"/>
+                                        <GridPane hgap="12.0" vgap="10.0">
+                                            <columnConstraints>
+                                                <ColumnConstraints minWidth="130.0"/>
+                                                <ColumnConstraints hgrow="ALWAYS"/>
+                                            </columnConstraints>
+                                            <Label text="PIN hiện tại" GridPane.rowIndex="0"
+                                                   styleClass="field-label"/>
+                                            <PasswordField fx:id="oldPinField" promptText="6 chữ số"
+                                                           GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                                            <Label text="PIN mới" GridPane.rowIndex="1"
+                                                   styleClass="field-label"/>
+                                            <PasswordField fx:id="newPinField" promptText="6 chữ số"
+                                                           GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                                        </GridPane>
+                                        <Button text="Đổi PIN" onAction="#changePin"
+                                                maxWidth="180.0" styleClass="button, primary-button"/>
+                                    </VBox>
+                                </VBox>
+                            </content>
+                        </ScrollPane>
+                    </Tab>
+
+                    <Tab text="Hồ sơ sinh viên">
+                        <ScrollPane fitToWidth="true" styleClass="tab-scroll">
+                            <content>
+                                <VBox fx:id="profileActionsPane" spacing="16.0" styleClass="tab-content">
+                                    <Label text="Profile v1" styleClass="section-title"/>
+                                    <Label text="Tên và lớp dùng UTF-8; ngày sinh được gửi theo yyyyMMdd. AES/MAC được xử lý trên Applet."
+                                           wrapText="true" styleClass="section-description"/>
+                                    <GridPane hgap="16.0" vgap="12.0" styleClass="form-card">
+                                        <columnConstraints>
+                                            <ColumnConstraints minWidth="145.0"/>
+                                            <ColumnConstraints hgrow="ALWAYS"/>
+                                        </columnConstraints>
+                                        <rowConstraints>
+                                            <RowConstraints/>
+                                            <RowConstraints/>
+                                            <RowConstraints/>
+                                            <RowConstraints/>
+                                        </rowConstraints>
+                                        <Label text="Mã sinh viên" GridPane.rowIndex="0"
+                                               styleClass="field-label"/>
+                                        <TextField fx:id="studentIdField" promptText="Tối đa 16 byte ASCII"
+                                                   GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                                        <Label text="Họ tên" GridPane.rowIndex="1"
+                                               styleClass="field-label"/>
+                                        <TextField fx:id="fullNameField" promptText="Tối đa 64 byte UTF-8"
+                                                   GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                                        <Label text="Ngày sinh" GridPane.rowIndex="2"
+                                               styleClass="field-label"/>
+                                        <DatePicker fx:id="birthDatePicker"
+                                                    GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+                                        <Label text="Lớp" GridPane.rowIndex="3"
+                                               styleClass="field-label"/>
+                                        <TextField fx:id="classNameField" promptText="Tối đa 32 byte UTF-8"
+                                                   GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+                                    </GridPane>
+                                    <HBox spacing="12.0">
+                                        <Button text="Đọc hồ sơ" onAction="#readProfile"
+                                                styleClass="button, primary-button"/>
+                                        <Button text="Ghi / cập nhật hồ sơ demo"
+                                                onAction="#writeProfile"
+                                                styleClass="button, warning-button"/>
+                                    </HBox>
+                                </VBox>
+                            </content>
+                        </ScrollPane>
+                    </Tab>
+
+                    <Tab text="Nhật ký an toàn">
+                        <StackPane styleClass="log-pane">
+                            <TextArea fx:id="operationLogArea" editable="false" wrapText="true"
+                                      promptText="Nhật ký thao tác sẽ xuất hiện tại đây."
+                                      styleClass="operation-log"/>
+                            <padding>
+                                <Insets top="18.0" right="18.0" bottom="18.0" left="18.0"/>
+                            </padding>
+                        </StackPane>
+                    </Tab>
+                </tabs>
+            </TabPane>
+        </VBox>
+    </center>
+</BorderPane>

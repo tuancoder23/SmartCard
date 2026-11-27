@@ -1,11 +1,11 @@
 package com.smartcard.equipment.pcsc;
 
+import com.smartcard.equipment.card.ApduCommands;
 import java.util.List;
 import javax.smartcardio.Card;
 import javax.smartcardio.CardChannel;
 import javax.smartcardio.CardException;
 import javax.smartcardio.CardTerminal;
-import javax.smartcardio.CommandAPDU;
 import javax.smartcardio.ResponseAPDU;
 import javax.smartcardio.TerminalFactory;
 
@@ -13,8 +13,6 @@ import javax.smartcardio.TerminalFactory;
 public final class PcscSmokeTest {
 
     private static final int SW_SUCCESS = 0x9000;
-    private static final int CLA_EQUIPMENT_CARD = 0x80;
-    private static final int INS_GET_CARD_ID = 0x10;
     private static final int CARD_ID_LENGTH = 8;
 
     private PcscSmokeTest() {
@@ -70,12 +68,12 @@ public final class PcscSmokeTest {
 
             CardChannel channel = card.getBasicChannel();
             ResponseAPDU selectResponse = channel.transmit(
-                    new CommandAPDU(0x00, 0xA4, 0x04, 0x00, appletAid));
+                    ApduCommands.selectApplet(appletAid));
             printResponse("SELECT", selectResponse);
             requireSuccess("SELECT", selectResponse);
 
             ResponseAPDU cardIdResponse = channel.transmit(
-                    new CommandAPDU(CLA_EQUIPMENT_CARD, INS_GET_CARD_ID, 0x00, 0x00, CARD_ID_LENGTH));
+                    ApduCommands.getCardId());
             printResponse("GET_CARD_ID", cardIdResponse);
             requireSuccess("GET_CARD_ID", cardIdResponse);
 
