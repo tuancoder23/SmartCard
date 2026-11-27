@@ -14,6 +14,21 @@ Hệ thống hỗ trợ quản lý thiết bị bằng danh tính và dữ liệ
 - Chịu trách nhiệm bảo vệ trạng thái trên thẻ, kiểm soát truy cập và tính nguyên tử khi cập nhật dữ liệu.
 - Không phụ thuộc Java SE, JavaFX, JDBC hoặc MySQL.
 
+Source trong package `equipmentcard` được chia theo trách nhiệm:
+
+| Class | Trách nhiệm |
+|---|---|
+| `equipmentcard` | Install/register, lifecycle, dispatch và điều phối command handler |
+| `ApduConstants` | CLA, INS, status word và độ dài response thuộc contract hiện có |
+| `ApduUtils` | Kiểm tra P1/P2, Lc/Le và nhận đủ short-APDU command data |
+| `PinManager` | `OwnerPIN`, retry counter, verify/change PIN và validation lifecycle |
+| `ProfileCodec` | Kiểm tra Profile v1, UTF-8, mã sinh viên và ngày sinh |
+| `ProfileStorage` | Encrypted record persistent và transaction đánh dấu valid/invalid |
+| `CryptoManager` | AES-CBC, PKCS#7, CBC-MAC, IV/key generation và transient workspace |
+
+`equipmentcard` vẫn là Applet duy nhất. Các helper không cấp phát object trong
+`process()`; ba object manager được tạo một lần khi install.
+
 ### Desktop Application
 
 - Nằm trong `desktop-app/`.
@@ -22,12 +37,19 @@ Hệ thống hỗ trợ quản lý thiết bị bằng danh tính và dữ liệ
 - Chuyển use case thành APDU, diễn giải phản hồi và hiển thị trạng thái cho người dùng.
 - Truy cập MySQL 8 qua JDBC thông qua lớp repository/data-access; controller JavaFX không truy vấn database trực tiếp.
 
+Hiện tại module mới có `PcscSmokeTest` để kiểm tra terminal, SELECT và
+`GET_CARD_ID`; chưa có JavaFX controller, application service hoặc repository để
+refactor. Không tạo class rỗng trước khi có use case triển khai.
+
 ### Database
 
 - Artifact database nằm trong `database/`.
 - MySQL 8 lưu dữ liệu quản lý thiết bị, ánh xạ thẻ và lịch sử nghiệp vụ/audit theo schema đã được phê duyệt.
 - Không lưu PIN thuần, khóa AES thuần hoặc bí mật xác thực của thẻ.
 - DDL/migration phải có version và có thể chạy lặp lại theo quy ước migration được nhóm chọn sau.
+
+`database/` hiện chưa có DDL/migration. `DATABASE_DESIGN.md` chỉ là mô hình khái
+niệm, vì vậy chưa được dùng làm schema triển khai.
 
 ## 3. Luồng phụ thuộc
 
@@ -63,12 +85,17 @@ Ba thành phần applet, desktop và schema database phải có version tương 
 
 JCKit phải được cung cấp từ môi trường build hợp lệ; không commit SDK hoặc artifact có ràng buộc giấy phép vào repository nếu chưa được phép.
 
+Refactor tách Applet thành nhiều class làm thay đổi class/object layout của CAP.
+Contract APDU và định dạng record mã hóa không đổi, nhưng chưa có bằng chứng rằng
+CAP mới có thể upgrade tại chỗ trên instance đã cài. Với JCIDE/JAVACOS phải xóa
+instance cũ, nạp CAP mới và cài lại; profile/key của instance cũ không được migrate.
+
 ## 7. Quyết định còn mở
 
 - Cấu trúc Maven và plugin/toolchain dùng để build applet.
-- AID, mô hình dữ liệu trên thẻ và giới hạn kích thước.
-- Toàn bộ mã và encoding APDU.
-- Cơ chế xác thực, PIN retry và quản lý khóa.
+- Các mã/encoding APDU cho use case sau TASK 04.
+- Cơ chế issuer/admin và secure messaging thay cho personalization demo.
+- Chính sách upgrade/migration instance Applet và giới hạn CAP/EEPROM mục tiêu.
 - Bộ bảng, khóa, index và retention policy của database.
 - Packaging, logging, audit và chiến lược triển khai desktop.
 

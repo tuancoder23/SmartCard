@@ -12,6 +12,7 @@ dist/
 .idea/
 *.iml
 .vscode/
+.jcideslndata/
 .project
 .classpath
 .settings/

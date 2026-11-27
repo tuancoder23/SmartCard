@@ -2,15 +2,15 @@
 
 ## 1. Trạng thái tài liệu
 
-Đây là khung contract để A (Smart Card) và B (JavaFX/Database) cùng hoàn thiện. Chưa có mã APDU nào được phê duyệt. Mọi giá trị mã lệnh và status word dành riêng cho ứng dụng phải giữ ở trạng thái `TBD` cho tới khi nhóm chốt.
+Đây là contract giữa applet và client. TASK 02 đã phê duyệt `GET_CARD_ID`. TASK 03 bổ sung `VERIFY_PIN`, `CHANGE_PIN` và `GET_PIN_RETRIES` với chính sách PIN demo được mô tả trong tài liệu này. Các giá trị contract của TASK 03 được chủ dự án phê duyệt ngày 26/11/2026. TASK 04 cấp phát `WRITE_PROFILE`, `READ_PROFILE` và `GET_PROFILE_STATUS` theo yêu cầu của chủ dự án ngày 26/11/2026; contract phía desktop vẫn cần B review trước khi tích hợp JavaFX. Các lệnh ngoài danh mục vẫn giữ ở trạng thái `TBD`.
 
 ## 2. Quy ước chung
 
 - Transport: command/response APDU qua `javax.smartcardio`.
-- Byte order cho trường nhiều byte: `TBD`.
-- APDU case được hỗ trợ và giới hạn `Lc`/`Le`: `TBD`, phụ thuộc card/profile thực tế.
+- Byte order cho trường nhiều byte của TASK 04: big-endian. Các use case tương lai vẫn `TBD`.
+- TASK 03 và TASK 04 dùng short APDU; `Lc` và `Le` được quy định riêng cho từng lệnh.
 - Hỗ trợ extended-length APDU: `TBD`.
-- Encoding chuỗi, ngày giờ, số định danh và TLV: `TBD`.
+- TASK 04 dùng định dạng length-prefixed phiên bản 1, UTF-8 cho họ tên/lớp và ASCII `YYYYMMDD` cho ngày sinh; use case khác vẫn `TBD`.
 - Version giao thức và cơ chế tương thích: `TBD`.
 
 Không ghi PIN, khóa hoặc dữ liệu xác thực nhạy cảm vào log APDU.
@@ -23,8 +23,8 @@ CLA | INS | P1 | P2 | [Lc] | [Data] | [Le]
 
 | Trường | Ý nghĩa | Trạng thái |
 |---|---|---|
-| CLA | Class byte | TBD |
-| INS | Instruction byte | TBD cho từng lệnh |
+| CLA | Class byte | `0x80` cho các lệnh ứng dụng đã phê duyệt |
+| INS | Instruction byte | `0x10`, `0x20`, `0x21`, `0x22`, `0x40`, `0x41`, `0x42`; mã khác TBD |
 | P1/P2 | Tham số lệnh | TBD cho từng lệnh |
 | Lc | Độ dài dữ liệu gửi | Theo APDU case đã thống nhất |
 | Data | Payload | TBD cho từng lệnh |
@@ -36,7 +36,7 @@ CLA | INS | P1 | P2 | [Lc] | [Data] | [Le]
 [Data] | SW1 | SW2
 ```
 
-Status word chuẩn của nền tảng chỉ được tham chiếu sau khi kiểm tra đúng Java Card/ISO profile áp dụng. Status word dành riêng cho ứng dụng: `TBD`.
+TASK 02 và TASK 03 ưu tiên status word chuẩn ISO 7816/Java Card. `63Cx` biểu diễn PIN sai với `x` là số lần thử còn lại.
 
 ## 5. Danh mục lệnh dự kiến
 
@@ -45,14 +45,151 @@ Bảng này mô tả use case, không cấp phát mã.
 | Use case | CLA | INS | P1/P2 | Command data | Response data | Status word |
 |---|---|---|---|---|---|---|
 | Chọn/khởi tạo phiên làm việc | TBD | TBD | TBD | TBD | TBD | TBD |
-| Xác thực chủ thẻ/người dùng | TBD | TBD | TBD | TBD | TBD | TBD |
-| Đọc định danh hoặc metadata được phép | TBD | TBD | TBD | TBD | TBD | TBD |
-| Ghi/cập nhật dữ liệu được phép | TBD | TBD | TBD | TBD | TBD | TBD |
+| `VERIFY_PIN` | `0x80` | `0x20` | `0x0000` | 6 byte PIN | Không có | Xem mục 7 |
+| `GET_CARD_ID` | `0x80` | `0x10` | `0x0000` | Không có | 8 byte | Xem mục 6 |
+| `CHANGE_PIN` | `0x80` | `0x21` | `0x0000` | PIN cũ + PIN mới | Không có | Xem mục 8 |
+| `GET_PIN_RETRIES` | `0x80` | `0x22` | `0x0000` | Không có | 1 byte | Xem mục 9 |
+| `WRITE_PROFILE` | `0x80` | `0x40` | `0x0000` | Profile v1, 16..125 byte | Không có | Xem mục 11 |
+| `READ_PROFILE` | `0x80` | `0x41` | `0x0000` | Không có | Profile v1 | Xem mục 12 |
+| `GET_PROFILE_STATUS` | `0x80` | `0x42` | `0x0000` | Không có | 1 byte | Xem mục 13 |
 | Lấy phiên bản/capability | TBD | TBD | TBD | TBD | TBD | TBD |
 
 Tên use case cũng có thể thay đổi sau phân tích nghiệp vụ và threat model.
 
-## 6. Mẫu đặc tả một lệnh
+## 6. Đặc tả `GET_CARD_ID`
+
+- Mục đích: trả về định danh demo để kiểm tra applet/toolchain.
+- Điều kiện trước: applet đã được SELECT.
+- Command: `80 10 00 00 08`.
+- P1/P2: bắt buộc `0x0000`.
+- Command data: không có.
+- Le: tối thiểu 8 byte; test vector chuẩn dùng `0x08`.
+- Response data: đúng 8 byte `01 02 03 04 05 06 07 08`.
+- Thành công: `90 00`.
+- CLA không hỗ trợ: `6E 00`.
+- INS không hỗ trợ: `6D 00`.
+- P1/P2 không hợp lệ: `6A 86`.
+- Command data hoặc độ dài không hợp lệ: `67 00`.
+- Không có PIN, AES, authentication state hoặc thay đổi dữ liệu bền vững trong lệnh này.
+
+## 7. Đặc tả `VERIFY_PIN`
+
+- Command: `80 20 00 00 06 <PIN>`.
+- P1/P2: bắt buộc `0x0000`.
+- `Lc`: đúng `0x06`.
+- Data: đúng 6 chữ số ASCII trong khoảng `0x30`-`0x39`.
+- PIN demo ban đầu: ASCII `123456`, tức `31 32 33 34 35 36`.
+- Thành công: `90 00`; `OwnerPIN` chuyển sang trạng thái validated và retry counter trở về 3.
+- PIN sai, còn 2 lần: `63 C2`.
+- PIN sai, còn 1 lần: `63 C1`.
+- PIN sai làm hết lượt hoặc PIN đã bị khóa: `69 83`.
+- Sai `Lc`: `67 00`.
+- Data không phải 6 chữ số ASCII: `6A 80`; không gọi `OwnerPIN.check()` và không giảm retry counter.
+- P1/P2 không hợp lệ: `6A 86`.
+
+## 8. Đặc tả `CHANGE_PIN`
+
+- Command: `80 21 00 00 0C <OLD_PIN> <NEW_PIN>`.
+- P1/P2: bắt buộc `0x0000`.
+- `Lc`: đúng `0x0C`.
+- Data: 6 chữ số ASCII của PIN cũ, tiếp theo là 6 chữ số ASCII của PIN mới.
+- PIN cũ luôn được xác minh bằng `OwnerPIN.check()`; cờ validated còn sót lại không được dùng để bỏ qua bước này.
+- PIN cũ sai giảm retry counter và trả `63Cx`; nếu hết lượt trả `69 83`.
+- PIN bị khóa: `69 83`; không có lệnh mở khóa công khai.
+- Chỉ gọi `OwnerPIN.update()` sau khi PIN cũ đúng và PIN mới hợp lệ.
+- Thành công: `90 00`. `OwnerPIN.update()` đặt PIN mới, đưa retry counter về 3 và xóa trạng thái validated.
+- Sai `Lc`: `67 00`.
+- PIN cũ hoặc PIN mới chứa byte ngoài `0x30`-`0x39`: `6A 80`; không gọi `OwnerPIN.check()` và không giảm retry counter.
+- P1/P2 không hợp lệ: `6A 86`.
+
+Ví dụ đổi `123456` thành `654321`:
+
+```text
+80 21 00 00 0C 31 32 33 34 35 36 36 35 34 33 32 31
+```
+
+## 9. Đặc tả `GET_PIN_RETRIES`
+
+- Command: `80 22 00 00 01`.
+- P1/P2: bắt buộc `0x0000`.
+- Command data: không có.
+- `Le`: đúng `0x01`.
+- Response data: một byte chứa `OwnerPIN.getTriesRemaining()`.
+- Trạng thái ban đầu: `03 90 00`.
+- Khi PIN bị khóa: `00 90 00`.
+- Command data hoặc `Le` không hợp lệ: `67 00`.
+- P1/P2 không hợp lệ: `6A 86`.
+
+## 10. Chính sách trạng thái PIN của TASK 03
+
+- PIN có độ dài cố định 6 chữ số ASCII và retry limit bằng 3.
+- `OwnerPIN` quản lý giá trị PIN, retry counter, trạng thái validated và trạng thái blocked.
+- `deselect()` gọi `OwnerPIN.reset()` để xóa trạng thái validated. Phương thức này không mở khóa PIN đã blocked.
+- Không gọi `resetAndUnblock()` và không cung cấp APDU mở khóa PIN.
+- APDU sai độ dài, P1/P2 hoặc định dạng chữ số bị từ chối trước khi gọi `OwnerPIN.check()`, do đó không làm thay đổi retry counter.
+- `GET_CARD_ID` và `GET_PIN_RETRIES` không yêu cầu trạng thái validated.
+- TASK 03 chưa có giao dịch mượn/trả hoặc lệnh nghiệp vụ cần tiêu thụ trạng thái xác thực.
+- PIN `123456` chỉ là dữ liệu demo cho simulator, không được dùng làm credential triển khai thực tế và không được ghi vào log runtime.
+
+## 11. Đặc tả `WRITE_PROFILE`
+
+- Command: `80 40 00 00 <Lc> <PROFILE_V1>`.
+- P1/P2: bắt buộc `0x0000`.
+- APDU case: short case 3.
+- `Lc`: 16..125 byte và phải bằng đúng tổng độ dài profile.
+- Data: profile v1 theo [CARD_PROFILE_FORMAT.md](CARD_PROFILE_FORMAT.md).
+- Response data: không có.
+- Thành công: `90 00`.
+- Sai P1/P2: `6A 86`.
+- `Lc` ngoài giới hạn hoặc không nhận đủ data: `67 00`.
+- Version, length field, UTF-8, ngày sinh hoặc ký tự mã sinh viên không hợp lệ: `6A 80`.
+- Chế độ personalization demo bị tắt hoặc chưa có quyền issuer/admin: `69 82`.
+- Lỗi primitive mật mã runtime không dự kiến: `6F 00`; hồ sơ mới không được đánh dấu hợp lệ.
+
+TASK 04 bật `DEMO_PERSONALIZATION_MODE` để kiểm thử trên JAVACOS. Trong mode này, lệnh ghi không có xác thực quản trị và **không an toàn cho production**. PIN sinh viên không được dùng làm quyền thay đổi danh tính. Trước triển khai thực tế phải tắt mode này và thay bằng cơ chế issuer/admin được A và B phê duyệt; không giả định GlobalPlatform Secure Channel tự cấp quyền cho handler nghiệp vụ.
+
+Mỗi lần ghi thành công sinh IV ngẫu nhiên mới, mã hóa AES-128-CBC với PKCS#7, rồi tính MAC bằng khóa AES độc lập. Khóa và IV không được trả về qua APDU.
+
+## 12. Đặc tả `READ_PROFILE`
+
+- Command: `80 41 00 00 <Le>`.
+- P1/P2: bắt buộc `0x0000`.
+- APDU case: short case 2.
+- Command data: không có.
+- Điều kiện trước: một lần `VERIFY_PIN` thành công trong selection hiện tại và trạng thái validated chưa bị tiêu thụ.
+- `Le`: đủ chứa profile rõ; test tổng quát dùng `0x7D` (125 byte).
+- Thành công: response data là profile v1, theo sau bởi `90 00`.
+- Chưa xác thực PIN: `69 82`.
+- Chưa có hồ sơ hoàn tất: `6A 88`.
+- MAC, ciphertext, padding hoặc định dạng sau giải mã không hợp lệ: `69 88`; applet đánh dấu hồ sơ không hợp lệ.
+- `Le` nhỏ hơn profile hoặc command có data: `67 00`.
+- Sai P1/P2: `6A 86`.
+
+Sau một lần đọc thành công, applet gọi `OwnerPIN.reset()`. Muốn đọc lần tiếp theo phải gửi lại `VERIFY_PIN`. Lỗi MAC cũng tiêu thụ trạng thái xác thực. Lỗi `Le` hoặc trạng thái chưa có hồ sơ không được coi là một lần đọc hoàn tất.
+
+Ví dụ đọc payload mẫu sau khi xác thực:
+
+```text
+80 41 00 00 7D
+=> 01 05 53 56 30 30 31 10 4E 67 75 79 E1 BB 85 6E
+   20 56 C4 83 6E 20 41 6E 08 32 30 30 34 30 31 31 35
+   08 43 4E 54 54 2D 4B 34 36 90 00
+```
+
+## 13. Đặc tả `GET_PROFILE_STATUS`
+
+- Command: `80 42 00 00 01`.
+- P1/P2: bắt buộc `0x0000`.
+- Command data: không có.
+- `Le`: đúng `0x01`.
+- `00 90 00`: chưa có hồ sơ hoàn tất hoặc hồ sơ đã bị vô hiệu hóa.
+- `01 90 00`: có bản ghi đã hoàn tất quy trình ghi.
+- Sai data/`Le`: `67 00`.
+- Sai P1/P2: `6A 86`.
+
+Lệnh này không yêu cầu PIN, không giải mã hồ sơ và không tiết lộ dữ liệu cá nhân, IV, MAC hay khóa. Giá trị `01` là trạng thái hoàn tất ghi, không phải bằng chứng integrity vừa được kiểm tra.
+
+## 14. Mẫu đặc tả lệnh tương lai
 
 Mỗi lệnh được duyệt sau này phải mô tả đủ:
 
@@ -66,7 +203,7 @@ Mỗi lệnh được duyệt sau này phải mô tả đủ:
 8. Quy tắc log/redaction.
 9. Test vector dương, âm và biên không chứa secret thật.
 
-## 7. Quy trình thay đổi
+## 15. Quy trình thay đổi
 
 Mọi thay đổi giao thức cần A và B cùng review. Implementation applet và desktop không được tự suy đoán giá trị `TBD`; contract và test vector phải được cập nhật đồng bộ.
 
