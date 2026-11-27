@@ -37,9 +37,24 @@ Source trong package `equipmentcard` được chia theo trách nhiệm:
 - Chuyển use case thành APDU, diễn giải phản hồi và hiển thị trạng thái cho người dùng.
 - Truy cập MySQL 8 qua JDBC thông qua lớp repository/data-access; controller JavaFX không truy vấn database trực tiếp.
 
-Hiện tại module mới có `PcscSmokeTest` để kiểm tra terminal, SELECT và
-`GET_CARD_ID`; chưa có JavaFX controller, application service hoặc repository để
-refactor. Không tạo class rỗng trước khi có use case triển khai.
+TASK 05 bổ sung JavaFX Desktop MVP theo luồng:
+
+```text
+FXML/CSS -> DashboardController -> CardService -> javax.smartcardio -> Applet
+                         |
+                         +-> StudentProfileService -> Profile v1 bytes
+```
+
+- `DashboardController` chỉ điều phối form/trạng thái UI; mọi PC/SC I/O chạy trên
+  một executor nền và kết quả được đưa về JavaFX Application Thread.
+- `CardService` sở hữu một connection/channel, SELECT Applet trước khi công bố
+  trạng thái connected và giải phóng connection khi lỗi/shutdown.
+- `ApduCommands` là nơi duy nhất đóng gói APDU theo contract TASK 02–04.
+- `ApduResponse` ánh xạ status word sang thông báo; không log command data.
+- `StudentProfileService` encode/decode Profile v1; không triển khai lại AES/MAC.
+- `PcscSmokeTest` được giữ làm công cụ chẩn đoán terminal/SELECT độc lập với GUI.
+
+TASK 05 chưa có repository/database layer vì MySQL nằm ngoài phạm vi MVP.
 
 ### Database
 

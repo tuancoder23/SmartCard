@@ -20,7 +20,7 @@ docs/              Tài liệu kiến trúc, giao thức và dữ liệu
 
 ## Trạng thái hiện tại
 
-TASK 04 đã bổ sung AES-128-CBC, MAC bằng khóa độc lập và lưu một hồ sơ sinh viên có version trong package `smartcard-applet/EquipmentCard/EquipmentCard/src/equipmentcard/`. Applet giữ các lệnh TASK 02/03 và thêm `WRITE_PROFILE`, `READ_PROFILE`, `GET_PROFILE_STATUS`. Source đã được tách theo APDU, PIN, codec, crypto và persistent storage; compile/converter command line bằng toolchain đi kèm JCIDE đã thành công. Runtime AES/profile trên JAVACOS vẫn chờ test có log. Desktop hiện chỉ có PC/SC smoke test; JavaFX, MySQL và nghiệp vụ mượn/trả chưa được triển khai.
+TASK 04 đã bổ sung AES-128-CBC, MAC bằng khóa độc lập và lưu một hồ sơ sinh viên có version trong package `smartcard-applet/EquipmentCard/EquipmentCard/src/equipmentcard/`. Applet giữ các lệnh TASK 02/03 và thêm `WRITE_PROFILE`, `READ_PROFILE`, `GET_PROFILE_STATUS`. Source đã được tách theo APDU, PIN, codec, crypto và persistent storage; compile/converter command line bằng toolchain đi kèm JCIDE đã thành công. TASK 05 bổ sung JavaFX Desktop MVP dùng PC/SC, gồm kết nối/SELECT, PIN và Profile v1; runtime GUI/JAVACOS cần được chạy theo checklist trong `desktop-app/TEST_DESKTOP_MVP.md`. MySQL và nghiệp vụ mượn/trả chưa được triển khai.
 
 Các quyết định cần được nhóm thống nhất trước khi triển khai:
 
