@@ -4,8 +4,11 @@ import com.smartcard.equipment.card.ApduCommands;
 import com.smartcard.equipment.card.ApduResponse;
 import com.smartcard.equipment.card.CardOperationException;
 import com.smartcard.equipment.card.CardService;
+import com.smartcard.equipment.model.StudentPhoto;
 import com.smartcard.equipment.model.StudentProfile;
+import com.smartcard.equipment.service.StudentPhotoService;
 import com.smartcard.equipment.service.StudentProfileService;
+import java.io.ByteArrayInputStream;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
@@ -26,7 +29,10 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.Pane;
+import javafx.stage.FileChooser;
 
 /** Handles UI events while all PC/SC I/O runs on one background thread. */
 public final class DashboardController {
@@ -36,6 +42,7 @@ public final class DashboardController {
 
     private final CardService cardService = new CardService();
     private final StudentProfileService profileService = new StudentProfileService();
+    private final StudentPhotoService photoService = new StudentPhotoService();
     private final ExecutorService cardExecutor = Executors.newSingleThreadExecutor(
             new DaemonThreadFactory());
 
@@ -60,15 +67,22 @@ public final class DashboardController {
     @FXML private TextField fullNameField;
     @FXML private DatePicker birthDatePicker;
     @FXML private TextField classNameField;
+    @FXML private ImageView studentPhotoImageView;
+    @FXML private Label photoPlaceholderLabel;
+    @FXML private Label photoSizeLabel;
+    @FXML private Button removePhotoButton;
     @FXML private TextArea operationLogArea;
 
     private boolean busy;
+    private StudentPhoto studentPhoto;
+    private boolean photoModified;
 
     @FXML
     private void initialize() {
         readerComboBox.getSelectionModel().selectedItemProperty()
                 .addListener((observable, previous, current) -> refreshControlState());
         operationLogArea.setText("");
+        showStudentPhoto(null);
         setConnectedState(false);
         setStatus("Sẵn sàng. Hãy bật JAVACOS và chọn PC/SC reader.", "status-info");
         refreshReaders();
@@ -225,17 +239,31 @@ public final class DashboardController {
     private void readProfile() {
         execute(
                 "Đọc hồ sơ",
-                () -> cardService.transmit(
-                        "READ_PROFILE", ApduCommands.readProfile())
-                        .requireSuccess("Đọc hồ sơ"),
-                response -> {
+                () -> {
+                    StudentPhoto photo = readPhotoFromCard();
+                    ApduResponse response = cardService.transmit(
+                            "READ_PROFILE", ApduCommands.readProfile())
+                            .requireSuccess("Đọc hồ sơ");
                     StudentProfile profile = profileService.decode(response.getData());
+                    return new ProfileReadResult(profile, photo);
+                },
+                result -> {
+                    StudentProfile profile = result.profile;
                     studentIdField.setText(profile.getStudentId());
                     fullNameField.setText(profile.getFullName());
                     birthDatePicker.setValue(profile.getBirthDate());
                     classNameField.setText(profile.getClassName());
-                    setStatus("Đọc hồ sơ sinh viên thành công.", "status-success");
-                    appendLog("READ_PROFILE thành công; trạng thái PIN đã được tiêu thụ.");
+                    studentPhoto = result.photo;
+                    photoModified = false;
+                    showStudentPhoto(studentPhoto);
+                    setStatus(
+                            studentPhoto == null
+                                    ? "Đọc hồ sơ thành công; thẻ chưa có ảnh."
+                                    : "Đọc hồ sơ và ảnh sinh viên thành công.",
+                            "status-success");
+                    appendLog(
+                            "Đọc Photo v1 và READ_PROFILE thành công; "
+                                    + "trạng thái PIN đã được tiêu thụ.");
                 });
     }
 
@@ -258,22 +286,167 @@ public final class DashboardController {
             return;
         }
 
+        final StudentPhoto photoSnapshot = studentPhoto;
+        final boolean updatePhoto = photoModified;
+
         execute(
                 "Ghi hồ sơ demo",
                 () -> {
                     try {
-                        return cardService.transmit(
+                        cardService.transmit(
                                 "WRITE_PROFILE", ApduCommands.writeProfile(payload))
                                 .requireSuccess("Ghi hồ sơ demo");
+                        if (updatePhoto) {
+                            if (photoSnapshot == null) {
+                                cardService.transmit(
+                                        "DELETE_PHOTO", ApduCommands.deletePhoto())
+                                        .requireSuccess("Xóa ảnh sinh viên");
+                            } else {
+                                writePhotoToCard(photoSnapshot);
+                            }
+                        }
+                        return null;
                     } finally {
                         Arrays.fill(payload, (byte) 0x00);
                     }
                 },
-                response -> {
+                ignored -> {
+                    photoModified = false;
                     profileStatusLabel.setText("Có hồ sơ đã ghi hoàn tất");
-                    setStatus("Ghi hồ sơ demo thành công.", "status-success");
-                    appendLog("WRITE_PROFILE thành công trong chế độ phát hành thử nghiệm.");
+                    setStatus(
+                            updatePhoto
+                                    ? "Ghi hồ sơ và cập nhật ảnh thành công."
+                                    : "Ghi hồ sơ demo thành công; ảnh được giữ nguyên.",
+                            "status-success");
+                    appendLog(
+                            updatePhoto
+                                    ? "WRITE_PROFILE và Photo v1 thành công trong chế độ demo."
+                                    : "WRITE_PROFILE thành công; Photo v1 không thay đổi.");
                 });
+    }
+
+    @FXML
+    private void chooseStudentPhoto() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Chọn ảnh sinh viên");
+        chooser.getExtensionFilters().addAll(
+                new FileChooser.ExtensionFilter(
+                        "Ảnh JPEG hoặc PNG", "*.jpg", "*.jpeg", "*.png"),
+                new FileChooser.ExtensionFilter("Tất cả tệp", "*.*"));
+        java.io.File selected = chooser.showOpenDialog(
+                studentPhotoImageView.getScene().getWindow());
+        if (selected == null) {
+            return;
+        }
+        try {
+            studentPhoto = photoService.prepare(selected.toPath());
+            photoModified = true;
+            showStudentPhoto(studentPhoto);
+            setStatus(
+                    "Đã chuẩn hóa ảnh về 128 × 192; ảnh sẽ được ghi cùng hồ sơ.",
+                    "status-success");
+            appendLog("Đã chọn và nén ảnh sinh viên; chưa gửi dữ liệu ảnh tới thẻ.");
+        } catch (RuntimeException exception) {
+            handleFailure("Xử lý ảnh sinh viên", exception);
+        }
+    }
+
+    @FXML
+    private void removeStudentPhoto() {
+        studentPhoto = null;
+        photoModified = true;
+        showStudentPhoto(null);
+        setStatus(
+                "Ảnh đã được xóa khỏi form; bấm ghi hồ sơ để cập nhật thẻ.",
+                "status-info");
+        appendLog("Đã đánh dấu xóa Photo v1; chưa gửi lệnh DELETE_PHOTO.");
+    }
+
+    private StudentPhoto readPhotoFromCard() throws CardOperationException {
+        ApduResponse infoResponse = cardService.transmit(
+                "GET_PHOTO_INFO", ApduCommands.getPhotoInfo());
+        if (infoResponse.getStatusWord() == 0x6A88) {
+            return null;
+        }
+        infoResponse.requireSuccess("Đọc metadata ảnh");
+        StudentPhotoService.PhotoInfo info = photoService.decodeInfo(
+                infoResponse.getData());
+        byte[] jpegData = new byte[info.getLength()];
+        try {
+            int offset = 0;
+            while (offset < jpegData.length) {
+                int length = Math.min(
+                        ApduCommands.PHOTO_CHUNK_BYTES,
+                        jpegData.length - offset);
+                ApduResponse chunkResponse = cardService.transmit(
+                        "READ_PHOTO_CHUNK",
+                        ApduCommands.readPhotoChunk(offset, length))
+                        .requireSuccess("Đọc dữ liệu ảnh");
+                byte[] chunk = requireDataLength(
+                        chunkResponse,
+                        length,
+                        "Chunk ảnh");
+                System.arraycopy(chunk, 0, jpegData, offset, length);
+                Arrays.fill(chunk, (byte) 0x00);
+                offset += length;
+            }
+            return photoService.fromCard(info, jpegData);
+        } finally {
+            Arrays.fill(jpegData, (byte) 0x00);
+        }
+    }
+
+    private void writePhotoToCard(StudentPhoto photo)
+            throws CardOperationException {
+        cardService.transmit(
+                "BEGIN_PHOTO_WRITE", ApduCommands.beginPhotoWrite(photo))
+                .requireSuccess("Bắt đầu ghi ảnh");
+        byte[] jpegData = photo.getJpegData();
+        try {
+            int offset = 0;
+            while (offset < jpegData.length) {
+                int length = Math.min(
+                        ApduCommands.PHOTO_CHUNK_BYTES,
+                        jpegData.length - offset);
+                cardService.transmit(
+                        "WRITE_PHOTO_CHUNK",
+                        ApduCommands.writePhotoChunk(jpegData, offset, length))
+                        .requireSuccess("Ghi dữ liệu ảnh");
+                offset += length;
+            }
+            cardService.transmit(
+                    "COMMIT_PHOTO", ApduCommands.commitPhoto())
+                    .requireSuccess("Hoàn tất ghi ảnh");
+        } finally {
+            Arrays.fill(jpegData, (byte) 0x00);
+        }
+    }
+
+    private void showStudentPhoto(StudentPhoto photo) {
+        if (photo == null) {
+            studentPhotoImageView.setImage(null);
+            photoPlaceholderLabel.setVisible(true);
+            photoSizeLabel.setText("Chưa chọn ảnh");
+            removePhotoButton.setDisable(true);
+            return;
+        }
+        byte[] jpegData = photo.getJpegData();
+        try {
+            Image image = new Image(new ByteArrayInputStream(jpegData));
+            if (image.isError()) {
+                throw new IllegalArgumentException("Không thể hiển thị JPEG đã chuẩn hóa.");
+            }
+            studentPhotoImageView.setImage(image);
+            photoPlaceholderLabel.setVisible(false);
+            photoSizeLabel.setText(String.format(
+                    "%d × %d • %.1f KiB / 12 KiB",
+                    photo.getWidth(),
+                    photo.getHeight(),
+                    photo.getDataLength() / 1024.0));
+            removePhotoButton.setDisable(false);
+        } finally {
+            Arrays.fill(jpegData, (byte) 0x00);
+        }
     }
 
     public void shutdown() {
@@ -406,6 +579,17 @@ public final class DashboardController {
             Thread thread = new Thread(task, "smart-card-io");
             thread.setDaemon(true);
             return thread;
+        }
+    }
+
+    private static final class ProfileReadResult {
+
+        private final StudentProfile profile;
+        private final StudentPhoto photo;
+
+        private ProfileReadResult(StudentProfile profile, StudentPhoto photo) {
+            this.profile = profile;
+            this.photo = photo;
         }
     }
 }

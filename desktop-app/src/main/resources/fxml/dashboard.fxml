@@ -13,6 +13,7 @@
 <?import javafx.scene.control.TabPane?>
 <?import javafx.scene.control.TextArea?>
 <?import javafx.scene.control.TextField?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
@@ -167,34 +168,69 @@
                                     <Label text="Profile v1" styleClass="section-title"/>
                                     <Label text="Tên và lớp dùng UTF-8; ngày sinh được gửi theo yyyyMMdd. AES/MAC được xử lý trên Applet."
                                            wrapText="true" styleClass="section-description"/>
-                                    <GridPane hgap="16.0" vgap="12.0" styleClass="form-card">
-                                        <columnConstraints>
-                                            <ColumnConstraints minWidth="145.0"/>
-                                            <ColumnConstraints hgrow="ALWAYS"/>
-                                        </columnConstraints>
-                                        <rowConstraints>
-                                            <RowConstraints/>
-                                            <RowConstraints/>
-                                            <RowConstraints/>
-                                            <RowConstraints/>
-                                        </rowConstraints>
-                                        <Label text="Mã sinh viên" GridPane.rowIndex="0"
-                                               styleClass="field-label"/>
-                                        <TextField fx:id="studentIdField" promptText="Tối đa 16 byte ASCII"
-                                                   GridPane.columnIndex="1" GridPane.rowIndex="0"/>
-                                        <Label text="Họ tên" GridPane.rowIndex="1"
-                                               styleClass="field-label"/>
-                                        <TextField fx:id="fullNameField" promptText="Tối đa 64 byte UTF-8"
-                                                   GridPane.columnIndex="1" GridPane.rowIndex="1"/>
-                                        <Label text="Ngày sinh" GridPane.rowIndex="2"
-                                               styleClass="field-label"/>
-                                        <DatePicker fx:id="birthDatePicker"
-                                                    GridPane.columnIndex="1" GridPane.rowIndex="2"/>
-                                        <Label text="Lớp" GridPane.rowIndex="3"
-                                               styleClass="field-label"/>
-                                        <TextField fx:id="classNameField" promptText="Tối đa 32 byte UTF-8"
-                                                   GridPane.columnIndex="1" GridPane.rowIndex="3"/>
-                                    </GridPane>
+                                    <HBox alignment="TOP_LEFT" spacing="20.0"
+                                          styleClass="form-card, profile-form">
+                                        <VBox alignment="TOP_CENTER" spacing="10.0"
+                                              minWidth="190.0" prefWidth="190.0"
+                                              styleClass="photo-panel">
+                                            <Label text="Ảnh sinh viên" styleClass="field-label"/>
+                                            <StackPane minWidth="160.0" minHeight="240.0"
+                                                       prefWidth="160.0" prefHeight="240.0"
+                                                       styleClass="photo-preview-frame">
+                                                <ImageView fx:id="studentPhotoImageView"
+                                                           fitWidth="144.0" fitHeight="216.0"
+                                                           preserveRatio="true" smooth="true"/>
+                                                <Label fx:id="photoPlaceholderLabel"
+                                                       text="Ảnh 2:3&#10;128 × 192"
+                                                       textAlignment="CENTER"
+                                                       styleClass="photo-placeholder"/>
+                                            </StackPane>
+                                            <Label fx:id="photoSizeLabel" text="Chưa chọn ảnh"
+                                                   wrapText="true" styleClass="photo-size"/>
+                                            <HBox alignment="CENTER" spacing="8.0">
+                                                <Button text="Chọn ảnh"
+                                                        onAction="#chooseStudentPhoto"
+                                                        styleClass="button, secondary-button"/>
+                                                <Button fx:id="removePhotoButton" text="Xóa ảnh"
+                                                        onAction="#removeStudentPhoto"
+                                                        styleClass="button, danger-button"/>
+                                            </HBox>
+                                        </VBox>
+
+                                        <Separator orientation="VERTICAL"/>
+
+                                        <GridPane hgap="16.0" vgap="14.0" HBox.hgrow="ALWAYS">
+                                            <columnConstraints>
+                                                <ColumnConstraints minWidth="130.0"/>
+                                                <ColumnConstraints hgrow="ALWAYS"/>
+                                            </columnConstraints>
+                                            <rowConstraints>
+                                                <RowConstraints/>
+                                                <RowConstraints/>
+                                                <RowConstraints/>
+                                                <RowConstraints/>
+                                            </rowConstraints>
+                                            <Label text="Mã sinh viên" GridPane.rowIndex="0"
+                                                   styleClass="field-label"/>
+                                            <TextField fx:id="studentIdField"
+                                                       promptText="Tối đa 16 byte ASCII"
+                                                       GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                                            <Label text="Họ tên" GridPane.rowIndex="1"
+                                                   styleClass="field-label"/>
+                                            <TextField fx:id="fullNameField"
+                                                       promptText="Tối đa 64 byte UTF-8"
+                                                       GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                                            <Label text="Ngày sinh" GridPane.rowIndex="2"
+                                                   styleClass="field-label"/>
+                                            <DatePicker fx:id="birthDatePicker"
+                                                        GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+                                            <Label text="Lớp" GridPane.rowIndex="3"
+                                                   styleClass="field-label"/>
+                                            <TextField fx:id="classNameField"
+                                                       promptText="Tối đa 32 byte UTF-8"
+                                                       GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+                                        </GridPane>
+                                    </HBox>
                                     <HBox spacing="12.0">
                                         <Button text="Đọc hồ sơ" onAction="#readProfile"
                                                 styleClass="button, primary-button"/>

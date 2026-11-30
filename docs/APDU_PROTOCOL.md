@@ -2,7 +2,7 @@
 
 ## 1. Trạng thái tài liệu
 
-Đây là contract giữa applet và client. TASK 02 đã phê duyệt `GET_CARD_ID`. TASK 03 bổ sung `VERIFY_PIN`, `CHANGE_PIN` và `GET_PIN_RETRIES` với chính sách PIN demo được mô tả trong tài liệu này. Các giá trị contract của TASK 03 được chủ dự án phê duyệt ngày 26/11/2026. TASK 04 cấp phát `WRITE_PROFILE`, `READ_PROFILE` và `GET_PROFILE_STATUS` theo yêu cầu của chủ dự án ngày 26/11/2026; contract phía desktop vẫn cần B review trước khi tích hợp JavaFX. Các lệnh ngoài danh mục vẫn giữ ở trạng thái `TBD`.
+Đây là contract giữa applet và client. TASK 02 đã phê duyệt `GET_CARD_ID`. TASK 03 bổ sung `VERIFY_PIN`, `CHANGE_PIN` và `GET_PIN_RETRIES` với chính sách PIN demo được mô tả trong tài liệu này. Các giá trị contract của TASK 03 được chủ dự án phê duyệt ngày 26/11/2026. TASK 04 cấp phát `WRITE_PROFILE`, `READ_PROFILE` và `GET_PROFILE_STATUS` theo yêu cầu của chủ dự án ngày 26/11/2026. Ngày 30/11/2026, contract ảnh `Photo v1` được bổ sung đồng bộ cho applet và desktop theo yêu cầu của chủ dự án. Các lệnh ngoài danh mục vẫn giữ ở trạng thái `TBD`.
 
 ## 2. Quy ước chung
 
@@ -24,7 +24,7 @@ CLA | INS | P1 | P2 | [Lc] | [Data] | [Le]
 | Trường | Ý nghĩa | Trạng thái |
 |---|---|---|
 | CLA | Class byte | `0x80` cho các lệnh ứng dụng đã phê duyệt |
-| INS | Instruction byte | `0x10`, `0x20`, `0x21`, `0x22`, `0x40`, `0x41`, `0x42`; mã khác TBD |
+| INS | Instruction byte | `0x10`, `0x20`, `0x21`, `0x22`, `0x40`..`0x42`, `0x50`..`0x55`; mã khác TBD |
 | P1/P2 | Tham số lệnh | TBD cho từng lệnh |
 | Lc | Độ dài dữ liệu gửi | Theo APDU case đã thống nhất |
 | Data | Payload | TBD cho từng lệnh |
@@ -52,6 +52,12 @@ Bảng này mô tả use case, không cấp phát mã.
 | `WRITE_PROFILE` | `0x80` | `0x40` | `0x0000` | Profile v1, 16..125 byte | Không có | Xem mục 11 |
 | `READ_PROFILE` | `0x80` | `0x41` | `0x0000` | Không có | Profile v1 | Xem mục 12 |
 | `GET_PROFILE_STATUS` | `0x80` | `0x42` | `0x0000` | Không có | 1 byte | Xem mục 13 |
+| `BEGIN_PHOTO_WRITE` | `0x80` | `0x50` | `0x0000` | Photo metadata v1, 8 byte | Không có | Xem mục 14 |
+| `WRITE_PHOTO_CHUNK` | `0x80` | `0x51` | `0x0000` | Offset 2 byte + 1..224 byte JPEG | Không có | Xem mục 15 |
+| `COMMIT_PHOTO` | `0x80` | `0x52` | `0x0000` | Không có | Không có | Xem mục 16 |
+| `GET_PHOTO_INFO` | `0x80` | `0x53` | `0x0000` | Không có | Photo metadata v1, 8 byte | Xem mục 17 |
+| `READ_PHOTO_CHUNK` | `0x80` | `0x54` | `0x0000` | Offset 2 byte + length 1 byte | JPEG rõ | Xem mục 18 |
+| `DELETE_PHOTO` | `0x80` | `0x55` | `0x0000` | Không có | Không có | Xem mục 19 |
 | Lấy phiên bản/capability | TBD | TBD | TBD | TBD | TBD | TBD |
 
 Tên use case cũng có thể thay đổi sau phân tích nghiệp vụ và threat model.
@@ -189,7 +195,55 @@ Ví dụ đọc payload mẫu sau khi xác thực:
 
 Lệnh này không yêu cầu PIN, không giải mã hồ sơ và không tiết lộ dữ liệu cá nhân, IV, MAC hay khóa. Giá trị `01` là trạng thái hoàn tất ghi, không phải bằng chứng integrity vừa được kiểm tra.
 
-## 14. Mẫu đặc tả lệnh tương lai
+## 14. Đặc tả `BEGIN_PHOTO_WRITE`
+
+- Command: `80 50 00 00 08 <VERSION> <FORMAT> <WIDTH:2> <HEIGHT:2> <LENGTH:2>`.
+- Metadata bắt buộc: version `01`, format JPEG `01`, width `00 80`, height `00 C0`, length `0004`..`3000`.
+- Chỉ hoạt động khi personalization demo bật; production phải thay bằng quyền issuer/admin.
+- Thành công: `90 00`; ảnh cũ bị vô hiệu hóa và một phiên ghi mới bắt đầu.
+- Metadata sai: `6A 80`; sai độ dài: `67 00`; thiếu quyền: `69 82`.
+
+## 15. Đặc tả `WRITE_PHOTO_CHUNK`
+
+- Command: `80 51 00 00 <Lc> <OFFSET:2> <JPEG_CHUNK>`.
+- `Lc`: 3..226; chunk chứa 1..224 byte.
+- Offset unsigned big-endian phải đúng bằng số byte rõ đã nhận; không cho phép gap, overlap hoặc ghi lại chunk đã commit.
+- Chunk chưa phải cuối phải có độ dài là bội số 16. Chunk cuối được applet thêm PKCS#7.
+- Chunk đầu phải bắt đầu `FF D8`; chunk cuối phải kết thúc `FF D9`.
+- Thành công: `90 00`; sai phiên/offset/marker/độ dài logic: `6A 80`; sai APDU length: `67 00`.
+
+## 16. Đặc tả `COMMIT_PHOTO`
+
+- Command: `80 52 00 00`.
+- Chỉ thành công khi đã nhận đúng tổng độ dài, ciphertext/padding đã hoàn tất và MAC được tạo thành công.
+- Thành công: `90 00` và `photoValid=true`.
+- Chưa đủ dữ liệu hoặc không có phiên ghi: `6A 80`; lỗi mật mã runtime: `6F 00`.
+
+## 17. Đặc tả `GET_PHOTO_INFO`
+
+- Command: `80 53 00 00 08`.
+- Yêu cầu PIN validated và ảnh đã commit.
+- Applet xác minh MAC trước khi trả metadata 8 byte theo đúng định dạng của `BEGIN_PHOTO_WRITE`.
+- Thành công không tiêu thụ trạng thái PIN; client dùng cùng selection để gọi nhiều `READ_PHOTO_CHUNK`.
+- Chưa xác thực: `69 82`; không có ảnh: `6A 88`; lỗi integrity: `69 88`; sai Le: `67 00`.
+
+## 18. Đặc tả `READ_PHOTO_CHUNK`
+
+- Command: `80 54 00 00 03 <OFFSET:2> <LENGTH:1> <Le>`.
+- `LENGTH`: 1..224 và `Le` phải bằng đúng `LENGTH`.
+- Offset phải là bội số 16; chunk không phải cuối phải có length là bội số 16; `offset + length` không vượt plaintext length.
+- Response là đúng số byte JPEG rõ được yêu cầu. Applet dùng block ciphertext trước offset làm CBC IV để hỗ trợ đọc ngẫu nhiên theo block.
+- Lệnh không tiêu thụ trạng thái PIN; `READ_PROFILE` sau đó kết thúc phiên đọc logic và reset PIN.
+- Chưa xác thực: `69 82`; không có ảnh: `6A 88`; tham số sai: `6A 80`; lỗi integrity/padding: `69 88`.
+
+## 19. Đặc tả `DELETE_PHOTO`
+
+- Command: `80 55 00 00`.
+- Chỉ hoạt động khi personalization demo bật; production phải dùng quyền issuer/admin.
+- Thành công: `90 00`; applet xóa trạng thái hợp lệ và metadata logic. Vùng ciphertext cũ không còn truy cập được qua APDU.
+- Thiếu quyền: `69 82`; data thừa: `67 00`.
+
+## 20. Mẫu đặc tả lệnh tương lai
 
 Mỗi lệnh được duyệt sau này phải mô tả đủ:
 
@@ -203,7 +257,7 @@ Mỗi lệnh được duyệt sau này phải mô tả đủ:
 8. Quy tắc log/redaction.
 9. Test vector dương, âm và biên không chứa secret thật.
 
-## 15. Quy trình thay đổi
+## 21. Quy trình thay đổi
 
 Mọi thay đổi giao thức cần A và B cùng review. Implementation applet và desktop không được tự suy đoán giá trị `TBD`; contract và test vector phải được cập nhật đồng bộ.
 

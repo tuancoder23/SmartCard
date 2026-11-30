@@ -12,10 +12,17 @@ final class ApduConstants {
     static final byte INS_WRITE_PROFILE = (byte) 0x40;
     static final byte INS_READ_PROFILE = (byte) 0x41;
     static final byte INS_GET_PROFILE_STATUS = (byte) 0x42;
+    static final byte INS_BEGIN_PHOTO_WRITE = (byte) 0x50;
+    static final byte INS_WRITE_PHOTO_CHUNK = (byte) 0x51;
+    static final byte INS_COMMIT_PHOTO = (byte) 0x52;
+    static final byte INS_GET_PHOTO_INFO = (byte) 0x53;
+    static final byte INS_READ_PHOTO_CHUNK = (byte) 0x54;
+    static final byte INS_DELETE_PHOTO = (byte) 0x55;
 
     static final short CARD_ID_LENGTH = (short) 8;
     static final short PIN_RETRIES_LENGTH = (short) 1;
     static final short PROFILE_STATUS_LENGTH = (short) 1;
+    static final short PHOTO_INFO_LENGTH = (short) 8;
 
     static final short SW_SECURITY_STATUS_NOT_SATISFIED = (short) 0x6982;
     static final short SW_AUTH_METHOD_BLOCKED = (short) 0x6983;

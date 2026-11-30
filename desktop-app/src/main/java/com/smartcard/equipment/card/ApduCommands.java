@@ -1,5 +1,9 @@
 package com.smartcard.equipment.card;
 
+import com.smartcard.equipment.model.StudentPhoto;
+import com.smartcard.equipment.service.StudentPhotoService;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Arrays;
 import javax.smartcardio.CommandAPDU;
 
@@ -14,7 +18,15 @@ public final class ApduCommands {
     private static final int INS_WRITE_PROFILE = 0x40;
     private static final int INS_READ_PROFILE = 0x41;
     private static final int INS_GET_PROFILE_STATUS = 0x42;
+    private static final int INS_BEGIN_PHOTO_WRITE = 0x50;
+    private static final int INS_WRITE_PHOTO_CHUNK = 0x51;
+    private static final int INS_COMMIT_PHOTO = 0x52;
+    private static final int INS_GET_PHOTO_INFO = 0x53;
+    private static final int INS_READ_PHOTO_CHUNK = 0x54;
+    private static final int INS_DELETE_PHOTO = 0x55;
     private static final int PIN_LENGTH = 6;
+
+    public static final int PHOTO_CHUNK_BYTES = 224;
 
     private static final byte[] APPLET_AID = new byte[] {
         (byte) 0xF0, (byte) 0x00, (byte) 0x00, (byte) 0x00,
@@ -90,6 +102,85 @@ public final class ApduCommands {
 
     public static CommandAPDU getProfileStatus() {
         return new CommandAPDU(CLA_APP, INS_GET_PROFILE_STATUS, 0x00, 0x00, 1);
+    }
+
+    public static CommandAPDU beginPhotoWrite(StudentPhoto photo) {
+        if (photo == null
+                || photo.getWidth() != StudentPhotoService.PHOTO_WIDTH
+                || photo.getHeight() != StudentPhotoService.PHOTO_HEIGHT
+                || photo.getDataLength() < 4
+                || photo.getDataLength() > StudentPhotoService.MAX_PHOTO_BYTES) {
+            throw new IllegalArgumentException("Ảnh không đúng contract Photo v1.");
+        }
+        byte[] metadata = ByteBuffer.allocate(StudentPhotoService.PHOTO_INFO_BYTES)
+                .order(ByteOrder.BIG_ENDIAN)
+                .put((byte) StudentPhotoService.PHOTO_VERSION)
+                .put((byte) StudentPhotoService.PHOTO_FORMAT_JPEG)
+                .putShort((short) photo.getWidth())
+                .putShort((short) photo.getHeight())
+                .putShort((short) photo.getDataLength())
+                .array();
+        return new CommandAPDU(
+                CLA_APP, INS_BEGIN_PHOTO_WRITE, 0x00, 0x00, metadata);
+    }
+
+    public static CommandAPDU writePhotoChunk(
+            byte[] jpegData,
+            int offset,
+            int length) {
+        if (jpegData == null
+                || offset < 0
+                || offset > 0x7FFF
+                || length < 1
+                || length > PHOTO_CHUNK_BYTES
+                || offset + length > jpegData.length) {
+            throw new IllegalArgumentException("Chunk ảnh không hợp lệ.");
+        }
+        byte[] commandData = new byte[length + 2];
+        commandData[0] = (byte) (offset >>> 8);
+        commandData[1] = (byte) offset;
+        System.arraycopy(jpegData, offset, commandData, 2, length);
+        return new CommandAPDU(
+                CLA_APP, INS_WRITE_PHOTO_CHUNK, 0x00, 0x00, commandData);
+    }
+
+    public static CommandAPDU commitPhoto() {
+        return new CommandAPDU(CLA_APP, INS_COMMIT_PHOTO, 0x00, 0x00);
+    }
+
+    public static CommandAPDU getPhotoInfo() {
+        return new CommandAPDU(
+                CLA_APP,
+                INS_GET_PHOTO_INFO,
+                0x00,
+                0x00,
+                StudentPhotoService.PHOTO_INFO_BYTES);
+    }
+
+    public static CommandAPDU readPhotoChunk(int offset, int length) {
+        if (offset < 0
+                || offset > StudentPhotoService.MAX_PHOTO_BYTES
+                || length < 1
+                || length > PHOTO_CHUNK_BYTES
+                || offset + length > StudentPhotoService.MAX_PHOTO_BYTES) {
+            throw new IllegalArgumentException("Khoảng đọc ảnh không hợp lệ.");
+        }
+        byte[] commandData = new byte[] {
+            (byte) (offset >>> 8),
+            (byte) offset,
+            (byte) length
+        };
+        return new CommandAPDU(
+                CLA_APP,
+                INS_READ_PHOTO_CHUNK,
+                0x00,
+                0x00,
+                commandData,
+                length);
+    }
+
+    public static CommandAPDU deletePhoto() {
+        return new CommandAPDU(CLA_APP, INS_DELETE_PHOTO, 0x00, 0x00);
     }
 
     private static byte[] pinBytes(char[] pin) {

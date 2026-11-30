@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.smartcard.equipment.model.StudentPhoto;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import javax.smartcardio.CommandAPDU;
@@ -25,6 +26,50 @@ class ApduCommandsTest {
         assertArrayEquals(
                 new byte[] {(byte) 0x80, 0x42, 0x00, 0x00, 0x01},
                 ApduCommands.getProfileStatus().getBytes());
+        assertArrayEquals(
+                new byte[] {(byte) 0x80, 0x53, 0x00, 0x00, 0x08},
+                ApduCommands.getPhotoInfo().getBytes());
+    }
+
+    @Test
+    void buildsApprovedPhotoWriteCommands() {
+        StudentPhoto photo = new StudentPhoto(
+                new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xD9},
+                128,
+                192);
+        assertArrayEquals(
+                new byte[] {
+                    (byte) 0x80, 0x50, 0x00, 0x00, 0x08,
+                    0x01, 0x01, 0x00, (byte) 0x80,
+                    0x00, (byte) 0xC0, 0x00, 0x04
+                },
+                ApduCommands.beginPhotoWrite(photo).getBytes());
+        assertArrayEquals(
+                new byte[] {
+                    (byte) 0x80, 0x51, 0x00, 0x00, 0x06,
+                    0x00, 0x00,
+                    (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xD9
+                },
+                ApduCommands.writePhotoChunk(photo.getJpegData(), 0, 4).getBytes());
+        assertArrayEquals(
+                new byte[] {(byte) 0x80, 0x52, 0x00, 0x00},
+                ApduCommands.commitPhoto().getBytes());
+        assertArrayEquals(
+                new byte[] {(byte) 0x80, 0x55, 0x00, 0x00},
+                ApduCommands.deletePhoto().getBytes());
+    }
+
+    @Test
+    void buildsApprovedPhotoReadChunk() {
+        assertArrayEquals(
+                new byte[] {
+                    (byte) 0x80, 0x54, 0x00, 0x00, 0x03,
+                    0x00, 0x00, 0x04, 0x04
+                },
+                ApduCommands.readPhotoChunk(0, 4).getBytes());
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ApduCommands.readPhotoChunk(0, 225));
     }
 
     @Test

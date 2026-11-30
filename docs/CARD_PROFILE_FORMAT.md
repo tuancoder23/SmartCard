@@ -2,7 +2,7 @@
 
 ## 1. Phạm vi và phiên bản
 
-TASK 04 lưu một hồ sơ sinh viên duy nhất trong applet `equipmentcard`. Ảnh sinh viên không nằm trên thẻ. Payload rõ có phiên bản `0x01`, dùng short APDU và có kích thước tối đa 125 byte.
+TASK 04 lưu một hồ sơ sinh viên duy nhất trong applet `equipmentcard`. Payload rõ có phiên bản `0x01`, dùng short APDU và có kích thước tối đa 125 byte. Ảnh sinh viên dùng bản ghi `Photo v1` độc lập mô tả ở mục 9, không được nối vào payload hồ sơ.
 
 Các giới hạn dưới đây là giới hạn theo **byte sau khi mã hóa UTF-8**, không phải số ký tự. Client phải từ chối dữ liệu vượt giới hạn; applet kiểm tra lại toàn bộ payload và không cắt chuỗi.
 
@@ -151,3 +151,36 @@ Không ghi payload hồ sơ rõ, PIN, khóa, IV kèm ciphertext hay dữ liệu 
 - Demo personalization chưa có xác thực issuer/admin, chống replay hay secure messaging.
 - `GET_PROFILE_STATUS` chỉ trả cờ hoàn tất ghi và không đọc/tiết lộ dữ liệu cá nhân.
 - Khả năng giữ EEPROM sau khi đóng/reset simulator phụ thuộc cấu hình JAVACOS và phải được ghi nhận bằng test T04_14.
+
+## 9. Bản ghi ảnh sinh viên `Photo v1`
+
+Quyết định contract ngày 30/11/2026 bổ sung một ảnh chân dung độc lập với `Profile v1`:
+
+| Thuộc tính | Giá trị |
+|---|---|
+| `photoVersion` | `0x01` |
+| `photoFormat` | `0x01` = JPEG |
+| Kích thước chuẩn | 128 × 192 pixel, tỷ lệ 2:3 |
+| Dung lượng JPEG rõ tối đa | 12.288 byte (12 KiB) |
+| Kích thước chunk desktop mặc định | 224 byte |
+
+Desktop chịu trách nhiệm đọc JPEG/PNG nguồn đã đúng hướng, crop giữa theo tỷ lệ 2:3, resize về 128 × 192 và mã hóa JPEG RGB. Applet không giải mã JPEG; applet chỉ kiểm tra metadata, giới hạn độ dài, marker JPEG đầu `FF D8`, marker cuối `FF D9`, thứ tự offset và tính toàn vẹn bản ghi.
+
+Ảnh được ghi bằng ba giai đoạn `BEGIN_PHOTO_WRITE` → nhiều `WRITE_PHOTO_CHUNK` → `COMMIT_PHOTO`. `BEGIN_PHOTO_WRITE` lập tức làm ảnh cũ không còn hợp lệ. Chỉ `COMMIT_PHOTO` sau khi nhận đúng tổng số byte mới đặt `photoValid=true`; reset hoặc lỗi giữa chừng để lại trạng thái không có ảnh hợp lệ.
+
+Ảnh được mã hóa AES-128-CBC với IV ngẫu nhiên và PKCS#7. Ảnh dùng cặp khóa AES được sinh ngẫu nhiên riêng với cặp khóa hồ sơ. MAC dùng `ALG_AES_MAC_128_NOPAD` trên thông điệp có độ dài cố định 12.336 byte:
+
+```text
+0..7       domain = ASCII "PHOTO001"
+8          photoVersion = 0x01
+9          photoFormat = 0x01
+10..11     width = 128, unsigned big-endian short
+12..13     height = 192, unsigned big-endian short
+14..15     plaintextLength, unsigned big-endian short
+16..31     IV (16 byte)
+32..12335  ciphertext area (12.304 byte; phần sau ciphertext là byte 0 logic)
+```
+
+Ciphertext tối đa là 12.304 byte vì plaintext 12.288 byte luôn nhận thêm một block PKCS#7 khi độ dài đã là bội số 16. Phần byte 0 logic được đưa trực tiếp vào phép MAC theo luồng, không bắt buộc ghi/xóa toàn bộ vùng EEPROM chưa sử dụng.
+
+Đọc ảnh yêu cầu PIN đã validated. `GET_PHOTO_INFO` xác minh MAC và giữ trạng thái PIN để client đọc nhiều chunk; `READ_PHOTO_CHUNK` cũng không tự reset PIN. Luồng UI chuẩn đọc ảnh trước rồi gọi `READ_PROFILE`; `READ_PROFILE` là lệnh tiêu thụ trạng thái PIN như contract hiện có. Deselect luôn xóa trạng thái PIN và trạng thái xác minh ảnh tạm thời.

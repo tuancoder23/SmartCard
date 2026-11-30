@@ -6,6 +6,8 @@
 <CLASS name="ApduUtils"/>
 <CLASS name="CryptoManager"/>
 <CLASS name="PinManager"/>
+<CLASS name="PhotoCryptoManager"/>
+<CLASS name="PhotoStorage"/>
 <CLASS name="ProfileCodec"/>
 <CLASS name="ProfileStorage"/>
 </PKG>

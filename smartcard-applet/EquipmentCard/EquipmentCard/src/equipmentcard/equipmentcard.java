@@ -15,11 +15,15 @@ public class equipmentcard extends Applet {
     private final PinManager pinManager;
     private final ProfileStorage profileStorage;
     private final CryptoManager cryptoManager;
+    private final PhotoStorage photoStorage;
+    private final PhotoCryptoManager photoCryptoManager;
 
     private equipmentcard() {
         pinManager = new PinManager();
         profileStorage = new ProfileStorage();
         cryptoManager = new CryptoManager();
+        photoStorage = new PhotoStorage();
+        photoCryptoManager = new PhotoCryptoManager();
     }
 
     public static void install(
@@ -67,6 +71,24 @@ public class equipmentcard extends Applet {
             case ApduConstants.INS_GET_PROFILE_STATUS:
                 processGetProfileStatus(apdu, buffer);
                 return;
+            case ApduConstants.INS_BEGIN_PHOTO_WRITE:
+                processBeginPhotoWrite(apdu, buffer);
+                return;
+            case ApduConstants.INS_WRITE_PHOTO_CHUNK:
+                processWritePhotoChunk(apdu, buffer);
+                return;
+            case ApduConstants.INS_COMMIT_PHOTO:
+                processCommitPhoto(apdu, buffer);
+                return;
+            case ApduConstants.INS_GET_PHOTO_INFO:
+                processGetPhotoInfo(apdu, buffer);
+                return;
+            case ApduConstants.INS_READ_PHOTO_CHUNK:
+                processReadPhotoChunk(apdu, buffer);
+                return;
+            case ApduConstants.INS_DELETE_PHOTO:
+                processDeletePhoto(apdu, buffer);
+                return;
             default:
                 ISOException.throwIt(ISO7816.SW_INS_NOT_SUPPORTED);
         }
@@ -75,6 +97,7 @@ public class equipmentcard extends Applet {
     public void deselect() {
         pinManager.resetAuthentication();
         cryptoManager.clearTransientBuffers();
+        photoCryptoManager.resetSession();
     }
 
     private void processGetCardId(APDU apdu, byte[] buffer) {
@@ -185,10 +208,12 @@ public class equipmentcard extends Applet {
             );
         } catch (ISOException exception) {
             pinManager.resetAuthentication();
+            photoCryptoManager.invalidateSession();
             throw exception;
         }
 
         pinManager.resetAuthentication();
+        photoCryptoManager.invalidateSession();
         cryptoManager.sendPlaintext(apdu, plaintextLength);
     }
 
@@ -203,5 +228,198 @@ public class equipmentcard extends Applet {
         buffer[0] = profileStorage.isValid() ? (byte) 0x01 : (byte) 0x00;
         apdu.setOutgoingLength(ApduConstants.PROFILE_STATUS_LENGTH);
         apdu.sendBytes((short) 0, ApduConstants.PROFILE_STATUS_LENGTH);
+    }
+
+    private void processBeginPhotoWrite(APDU apdu, byte[] buffer) {
+        ApduUtils.checkP1P2(buffer);
+        requireDemoPersonalization();
+        short dataOffset = ApduUtils.receiveCommandData(
+            apdu,
+            ApduConstants.PHOTO_INFO_LENGTH
+        );
+        byte version = buffer[dataOffset];
+        byte format = buffer[(short) (dataOffset + 1)];
+        short width = Util.getShort(buffer, (short) (dataOffset + 2));
+        short height = Util.getShort(buffer, (short) (dataOffset + 4));
+        short plaintextLength = Util.getShort(
+            buffer,
+            (short) (dataOffset + 6)
+        );
+        if (version != PhotoCryptoManager.PHOTO_VERSION ||
+            format != PhotoCryptoManager.PHOTO_FORMAT_JPEG ||
+            width != PhotoCryptoManager.PHOTO_WIDTH ||
+            height != PhotoCryptoManager.PHOTO_HEIGHT ||
+            plaintextLength < (short) 4 ||
+            plaintextLength > PhotoCryptoManager.MAX_PHOTO_LENGTH) {
+            ISOException.throwIt(ISO7816.SW_WRONG_DATA);
+        }
+        photoCryptoManager.begin(
+            photoStorage,
+            format,
+            width,
+            height,
+            plaintextLength
+        );
+    }
+
+    private void processWritePhotoChunk(APDU apdu, byte[] buffer) {
+        ApduUtils.checkP1P2(buffer);
+        requireDemoPersonalization();
+        short dataOffset = ApduUtils.receiveVariableCommandData(
+            apdu,
+            (short) 3,
+            (short) (PhotoCryptoManager.MAX_CHUNK_LENGTH + 2)
+        );
+        if (!photoStorage.isWriteInProgress()) {
+            ISOException.throwIt(ISO7816.SW_WRONG_DATA);
+        }
+
+        short offset = Util.getShort(buffer, dataOffset);
+        short chunkOffset = (short) (dataOffset + 2);
+        short chunkLength = (short) (apdu.getIncomingLength() - 2);
+        short newLength = (short) (offset + chunkLength);
+        if (offset < (short) 0 ||
+            offset != photoStorage.getReceivedPlaintextLength() ||
+            chunkLength < (short) 1 ||
+            chunkLength > PhotoCryptoManager.MAX_CHUNK_LENGTH ||
+            newLength < offset ||
+            newLength > photoStorage.getPlaintextLength()) {
+            ISOException.throwIt(ISO7816.SW_WRONG_DATA);
+        }
+
+        boolean firstChunk = offset == (short) 0;
+        boolean finalChunk = newLength == photoStorage.getPlaintextLength();
+        if ((!finalChunk &&
+                (short) (chunkLength % PhotoCryptoManager.AES_BLOCK_LENGTH)
+                    != (short) 0) ||
+            (firstChunk &&
+                (chunkLength < (short) 2 ||
+                 buffer[chunkOffset] != (byte) 0xFF ||
+                 buffer[(short) (chunkOffset + 1)] != (byte) 0xD8)) ||
+            (finalChunk &&
+                (chunkLength < (short) 2 ||
+                 buffer[(short) (chunkOffset + chunkLength - 2)]
+                    != (byte) 0xFF ||
+                 buffer[(short) (chunkOffset + chunkLength - 1)]
+                    != (byte) 0xD9))) {
+            ISOException.throwIt(ISO7816.SW_WRONG_DATA);
+        }
+
+        photoCryptoManager.appendChunk(
+            photoStorage,
+            buffer,
+            chunkOffset,
+            chunkLength
+        );
+    }
+
+    private void processCommitPhoto(APDU apdu, byte[] buffer) {
+        ApduUtils.checkP1P2(buffer);
+        requireDemoPersonalization();
+        ApduUtils.checkNoCommandData(apdu);
+        if (!photoStorage.isWriteInProgress() ||
+            photoStorage.getReceivedPlaintextLength() !=
+                photoStorage.getPlaintextLength() ||
+            photoStorage.getCiphertextLength() <= (short) 0) {
+            ISOException.throwIt(ISO7816.SW_WRONG_DATA);
+        }
+        photoCryptoManager.commit(photoStorage);
+    }
+
+    private void processGetPhotoInfo(APDU apdu, byte[] buffer) {
+        ApduUtils.checkP1P2(buffer);
+        ApduUtils.checkNoCommandData(apdu);
+        if (!pinManager.isValidated()) {
+            ISOException.throwIt(
+                ApduConstants.SW_SECURITY_STATUS_NOT_SATISFIED
+            );
+        }
+        if (!photoStorage.isValid()) {
+            ISOException.throwIt(ApduConstants.SW_REFERENCE_DATA_NOT_FOUND);
+        }
+        ApduUtils.checkExactOutgoingLength(
+            apdu,
+            ApduConstants.PHOTO_INFO_LENGTH
+        );
+        try {
+            photoCryptoManager.ensureIntegrity(photoStorage);
+        } catch (ISOException exception) {
+            pinManager.resetAuthentication();
+            throw exception;
+        }
+
+        buffer[0] = PhotoCryptoManager.PHOTO_VERSION;
+        buffer[1] = photoStorage.getFormat();
+        Util.setShort(buffer, (short) 2, photoStorage.getWidth());
+        Util.setShort(buffer, (short) 4, photoStorage.getHeight());
+        Util.setShort(
+            buffer,
+            (short) 6,
+            photoStorage.getPlaintextLength()
+        );
+        apdu.setOutgoingLength(ApduConstants.PHOTO_INFO_LENGTH);
+        apdu.sendBytes((short) 0, ApduConstants.PHOTO_INFO_LENGTH);
+    }
+
+    private void processReadPhotoChunk(APDU apdu, byte[] buffer) {
+        ApduUtils.checkP1P2(buffer);
+        short dataOffset = ApduUtils.receiveCommandData(apdu, (short) 3);
+        if (!pinManager.isValidated()) {
+            ISOException.throwIt(
+                ApduConstants.SW_SECURITY_STATUS_NOT_SATISFIED
+            );
+        }
+        if (!photoStorage.isValid()) {
+            ISOException.throwIt(ApduConstants.SW_REFERENCE_DATA_NOT_FOUND);
+        }
+
+        short offset = Util.getShort(buffer, dataOffset);
+        short requestedLength = (short) (
+            buffer[(short) (dataOffset + 2)] & 0x00FF
+        );
+        short endOffset = (short) (offset + requestedLength);
+        boolean finalChunk = endOffset == photoStorage.getPlaintextLength();
+        if (offset < (short) 0 ||
+            (short) (offset % PhotoCryptoManager.AES_BLOCK_LENGTH)
+                != (short) 0 ||
+            requestedLength < (short) 1 ||
+            requestedLength > PhotoCryptoManager.MAX_CHUNK_LENGTH ||
+            endOffset < offset ||
+            endOffset > photoStorage.getPlaintextLength() ||
+            (!finalChunk &&
+                (short) (requestedLength %
+                    PhotoCryptoManager.AES_BLOCK_LENGTH) != (short) 0)) {
+            ISOException.throwIt(ISO7816.SW_WRONG_DATA);
+        }
+        ApduUtils.checkExactOutgoingLength(apdu, requestedLength);
+
+        short plaintextLength;
+        try {
+            plaintextLength = photoCryptoManager.decryptChunk(
+                photoStorage,
+                offset,
+                requestedLength
+            );
+        } catch (ISOException exception) {
+            pinManager.resetAuthentication();
+            throw exception;
+        }
+        photoCryptoManager.sendPlaintext(apdu, plaintextLength);
+    }
+
+    private void processDeletePhoto(APDU apdu, byte[] buffer) {
+        ApduUtils.checkP1P2(buffer);
+        requireDemoPersonalization();
+        ApduUtils.checkNoCommandData(apdu);
+        photoStorage.invalidate();
+        photoCryptoManager.invalidateSession();
+    }
+
+    private void requireDemoPersonalization() {
+        if (!DEMO_PERSONALIZATION_MODE) {
+            ISOException.throwIt(
+                ApduConstants.SW_SECURITY_STATUS_NOT_SATISFIED
+            );
+        }
     }
 }

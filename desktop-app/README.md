@@ -2,7 +2,7 @@
 
 Ứng dụng TASK 05 dùng Java 17, JavaFX 21, Maven và `javax.smartcardio` để
 giao tiếp trực tiếp với Applet qua PC/SC. AES/MAC được thực hiện trên thẻ; desktop
-chỉ encode/decode Profile v1 theo contract hiện có.
+encode/decode Profile v1 và chuẩn hóa ảnh JPEG Photo v1 theo contract hiện có.
 
 ## Chức năng
 
@@ -12,6 +12,8 @@ chỉ encode/decode Profile v1 theo contract hiện có.
 - Xác thực PIN, xem retry counter và đổi PIN.
 - Đọc hồ sơ sau xác thực bằng `READ_PROFILE` với `Le=00`.
 - Ghi Profile v1 trong personalization mode của simulator.
+- Chọn JPEG/PNG, crop giữa tỷ lệ 2:3, resize 128 × 192, nén dưới 12 KiB và
+  ghi/đọc Photo v1 theo các chunk 224 byte.
 - Nhật ký chỉ ghi tên thao tác/kết quả, không ghi PIN hoặc payload hồ sơ.
 
 `PcscSmokeTest` vẫn được giữ làm công cụ chẩn đoán terminal/SELECT tối thiểu.
@@ -70,7 +72,10 @@ hoặc HTTP bridge để thay thế.
 3. Nhập PIN demo đang cấu hình trên instance Applet; giá trị PIN không nằm trong
    desktop source hoặc tài liệu này.
 4. Xác thực rồi đọc hồ sơ. Lần đọc tiếp theo phải xác thực lại.
-5. Nhập hồ sơ giả, bấm **Ghi / cập nhật hồ sơ demo**, xác thực lại và đọc để đối chiếu.
+5. Nhập hồ sơ giả, chọn ảnh giả ở khung bên trái rồi bấm
+   **Ghi / cập nhật hồ sơ demo**.
+6. Xác thực lại và bấm **Đọc hồ sơ**. GUI đọc ảnh trước, đọc Profile v1 sau và
+   hiển thị lại ảnh ở khung bên trái.
 
 Không dùng dữ liệu sinh viên thật trong demo.
 

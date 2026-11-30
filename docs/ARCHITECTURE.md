@@ -25,9 +25,11 @@ Source trong package `equipmentcard` được chia theo trách nhiệm:
 | `ProfileCodec` | Kiểm tra Profile v1, UTF-8, mã sinh viên và ngày sinh |
 | `ProfileStorage` | Encrypted record persistent và transaction đánh dấu valid/invalid |
 | `CryptoManager` | AES-CBC, PKCS#7, CBC-MAC, IV/key generation và transient workspace |
+| `PhotoStorage` | Vùng Photo v1 persistent 12 KiB và trạng thái ghi tuần tự/commit |
+| `PhotoCryptoManager` | Mã hóa chunk AES-CBC, MAC fixed-capacity và đọc ảnh theo block |
 
 `equipmentcard` vẫn là Applet duy nhất. Các helper không cấp phát object trong
-`process()`; ba object manager được tạo một lần khi install.
+`process()`; các object manager được tạo một lần khi install.
 
 ### Desktop Application
 
@@ -43,15 +45,18 @@ TASK 05 bổ sung JavaFX Desktop MVP theo luồng:
 FXML/CSS -> DashboardController -> CardService -> javax.smartcardio -> Applet
                          |
                          +-> StudentProfileService -> Profile v1 bytes
+                         +-> StudentPhotoService   -> Photo v1 JPEG/chunks
 ```
 
 - `DashboardController` chỉ điều phối form/trạng thái UI; mọi PC/SC I/O chạy trên
   một executor nền và kết quả được đưa về JavaFX Application Thread.
 - `CardService` sở hữu một connection/channel, SELECT Applet trước khi công bố
   trạng thái connected và giải phóng connection khi lỗi/shutdown.
-- `ApduCommands` là nơi duy nhất đóng gói APDU theo contract TASK 02–04.
+- `ApduCommands` là nơi duy nhất đóng gói APDU theo contract hồ sơ và Photo v1.
 - `ApduResponse` ánh xạ status word sang thông báo; không log command data.
 - `StudentProfileService` encode/decode Profile v1; không triển khai lại AES/MAC.
+- `StudentPhotoService` crop/resize/nén JPEG 128 × 192 và kiểm tra metadata ảnh;
+  AES/MAC vẫn chỉ chạy trên applet.
 - `PcscSmokeTest` được giữ làm công cụ chẩn đoán terminal/SELECT độc lập với GUI.
 
 TASK 05 chưa có repository/database layer vì MySQL nằm ngoài phạm vi MVP.
@@ -108,7 +113,7 @@ instance cũ, nạp CAP mới và cài lại; profile/key của instance cũ kh�
 ## 7. Quyết định còn mở
 
 - Cấu trúc Maven và plugin/toolchain dùng để build applet.
-- Các mã/encoding APDU cho use case sau TASK 04.
+- Các mã/encoding APDU cho use case ngoài Profile v1 và Photo v1.
 - Cơ chế issuer/admin và secure messaging thay cho personalization demo.
 - Chính sách upgrade/migration instance Applet và giới hạn CAP/EEPROM mục tiêu.
 - Bộ bảng, khóa, index và retention policy của database.

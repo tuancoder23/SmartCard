@@ -263,3 +263,33 @@
 .monospace {
     -fx-font-family: "Cascadia Mono", "Consolas", monospace;
 }
+
+.profile-form {
+    -fx-padding: 18px;
+}
+
+.photo-panel {
+    -fx-padding: 0 4px 0 0;
+}
+
+.photo-preview-frame {
+    -fx-background-color: #edf2f7;
+    -fx-background-radius: 10px;
+    -fx-border-color: #c7d3df;
+    -fx-border-radius: 10px;
+    -fx-border-width: 1px;
+    -fx-padding: 8px;
+}
+
+.photo-placeholder {
+    -fx-text-fill: #8290a3;
+    -fx-font-size: 13px;
+    -fx-font-weight: 700;
+    -fx-line-spacing: 4px;
+}
+
+.photo-size {
+    -fx-text-fill: #68758a;
+    -fx-font-size: 11px;
+    -fx-alignment: center;
+}

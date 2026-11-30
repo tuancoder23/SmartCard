@@ -46,6 +46,12 @@ Applet instance mới: Có / Không
 | D14 | READ_PROFILE lần hai | Yêu cầu xác thực lại, nhận `6982` | NOT RUN |
 | D15 | APDU/status lỗi | GUI không crash; thông báo SW dễ hiểu | NOT RUN |
 | D16 | Đóng ứng dụng | Card connection và executor được giải phóng | NOT RUN |
+| D23 | Chọn ảnh JPEG/PNG | Preview nằm bên trái; ảnh được chuẩn hóa 128 × 192 | NOT RUN |
+| D24 | Ghi hồ sơ có ảnh | BEGIN/chunks/COMMIT hoàn tất, GUI không treo | NOT RUN |
+| D25 | VERIFY_PIN + đọc hồ sơ có ảnh | Ảnh và trường hồ sơ được phục hồi đúng | NOT RUN |
+| D26 | Xóa ảnh rồi ghi hồ sơ | DELETE_PHOTO thành công, lần đọc sau hiện placeholder | NOT RUN |
+| D27 | Mất kết nối giữa lúc ghi ảnh | GUI báo lỗi; applet không công bố ảnh ghi dở | NOT RUN |
+| D28 | Ảnh nguồn sai định dạng/quá 20 MB | Client từ chối trước khi gửi APDU | NOT RUN |
 
 ## 4. Kiểm tra biên bổ sung
 
@@ -70,7 +76,9 @@ mvn clean test
 Bộ test kiểm tra:
 
 - Byte APDU của các lệnh đọc, gồm `READ_PROFILE` với `Le=00`.
+- Byte APDU Photo v1 cho begin/chunk/commit/info/read/delete.
 - Encode/decode payload tiếng Việt đúng test vector Profile v1.
+- Crop/resize/nén JPEG 128 × 192 và kiểm tra giới hạn 12 KiB.
 - Giới hạn byte UTF-8.
 - Ánh xạ `63Cx` và status word.
 
@@ -78,9 +86,10 @@ Các test này không chứng minh kết nối PC/SC hoặc runtime Applet.
 
 ### Kết quả trong môi trường triển khai source hiện tại
 
-- Compile `card/`, `model/`, `service/` và `PcscSmokeTest` bằng JDK 11 fallback:
-  `PASS`.
-- Self-test tạm cho APDU/Profile/status mapping/reader discovery: `8 checks passed`.
+- Compile toàn bộ desktop source bằng JDK 17/Maven: `PASS`.
 - Parse `pom.xml` và `dashboard.fxml` dưới dạng XML: `PASS`.
-- `mvn test`: `NOT RUN` — máy hiện tại không có Maven trên `PATH`.
-- Build/load JavaFX GUI: `NOT RUN` — máy hiện tại không có JDK 17/JavaFX dependency.
+- `mvn test`: `PASS` — 11 test, 0 failure, 0 error.
+- Compile applet source với `api_classic.jar` Java Card 3.0.4: `PASS`
+  (chỉ có cảnh báo JDK 17 về `-source/-target 7`).
+- Build/convert CAP và chạy GUI với JAVACOS: `NOT RUN` — cần instance simulator
+  mới để xác minh EEPROM 12 KiB và runtime crypto/APDU thực tế.
