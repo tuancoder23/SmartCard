@@ -12,21 +12,20 @@ Nền tảng quản lý thiết bị sử dụng thẻ thông minh, gồm Java C
 ## Cấu trúc repository
 
 ```text
-smartcard-applet/  Java Card applet (chưa khởi tạo source code)
-desktop-app/       Ứng dụng JavaFX (chưa khởi tạo source code)
+smartcard-applet/  Project JCIDE và Java Card Applet chính
+desktop-app/       Ứng dụng desktop/PCSC đang phát triển
 database/          Migration/DDL và dữ liệu mẫu (chưa khởi tạo)
 docs/              Tài liệu kiến trúc, giao thức và dữ liệu
 ```
 
 ## Trạng thái hiện tại
 
-Repository mới chỉ có cấu trúc và tài liệu nền tảng. Chưa có source code nghiệp vụ, Maven POM, SQL schema, mã lệnh APDU, PIN, mật khẩu hoặc khóa mã hóa.
+TASK 04 đã bổ sung AES-128-CBC, MAC bằng khóa độc lập và lưu một hồ sơ sinh viên có version trong package `smartcard-applet/EquipmentCard/EquipmentCard/src/equipmentcard/`. Applet giữ các lệnh TASK 02/03 và thêm `WRITE_PROFILE`, `READ_PROFILE`, `GET_PROFILE_STATUS`. Source đã được tách theo APDU, PIN, codec, crypto và persistent storage; compile/converter command line bằng toolchain đi kèm JCIDE đã thành công. TASK 05 bổ sung JavaFX Desktop MVP dùng PC/SC, gồm kết nối/SELECT, PIN và Profile v1; runtime GUI/JAVACOS cần được chạy theo checklist trong `desktop-app/TEST_DESKTOP_MVP.md`. MySQL và nghiệp vụ mượn/trả chưa được triển khai.
 
 Các quyết định cần được nhóm thống nhất trước khi triển khai:
 
-- AID package/applet và phiên bản Java Card API thực tế đi kèm JCKit.
-- Bảng mã CLA/INS/P1/P2, định dạng dữ liệu và status word của giao thức APDU.
-- Chính sách xác thực, PIN retry, quản lý khóa và secure messaging.
+- Chiến lược versioning cho các lệnh APDU tương lai.
+- Cơ chế xác thực issuer/admin thay cho personalization demo và secure messaging production.
 - Naming convention, migration tool và cấu hình kết nối MySQL.
 - Cấu trúc Maven một repository nhiều module hay các build độc lập.
 
@@ -34,8 +33,11 @@ Các quyết định cần được nhóm thống nhất trước khi triển kh
 
 - [Kiến trúc tổng thể](docs/ARCHITECTURE.md)
 - [Giao thức APDU](docs/APDU_PROTOCOL.md)
+- [Định dạng hồ sơ trên thẻ](docs/CARD_PROFILE_FORMAT.md)
 - [Thiết kế cơ sở dữ liệu](docs/DATABASE_DESIGN.md)
 - [Quy tắc cộng tác](AGENTS.md)
+- [Build và test applet](smartcard-applet/README.md)
+- [PC/SC smoke test](desktop-app/README.md)
 
 ## Nguyên tắc cấu hình an toàn
 
