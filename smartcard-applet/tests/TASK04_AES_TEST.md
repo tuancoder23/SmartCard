@@ -20,19 +20,19 @@ Không dùng dữ liệu sinh viên thật. Payload dưới đây hoàn toàn l�
 - `READ_PROFILE`: INS `41`, cần PIN validated và tiêu thụ validation sau một lần đọc thành công.
 - `GET_PROFILE_STATUS`: INS `42`.
 
-Payload mẫu P1 dài 42 byte (`0x2A`):
+Payload mẫu P1 dài 44 byte (`0x2C`):
 
 ```text
-01 05 53 56 30 30 31 10 4E 67 75 79 E1 BB 85 6E 20 56 C4 83 6E 20 41 6E 08 32 30 30 34 30 31 31 35 08 43 4E 54 54 2D 4B 34 36
+01 07 53 56 30 30 31 32 33 10 4E 67 75 79 E1 BB 85 6E 20 56 C4 83 6E 20 41 6E 08 32 30 30 34 30 31 31 35 08 43 4E 54 54 2D 4B 34 36
 ```
 
-Payload P1 biểu diễn `SV001`, `Nguyễn Văn An`, `20040115`, `CNTT-K46`.
+Payload P1 biểu diễn `SV00123`, `Nguyễn Văn An`, `20040115`, `CNTT-K46`.
 
 Các APDU dùng chung:
 
 ```text
 WRITE_P1
-80 40 00 00 2A 01 05 53 56 30 30 31 10 4E 67 75 79 E1 BB 85 6E 20 56 C4 83 6E 20 41 6E 08 32 30 30 34 30 31 31 35 08 43 4E 54 54 2D 4B 34 36
+80 40 00 00 2C 01 07 53 56 30 30 31 32 33 10 4E 67 75 79 E1 BB 85 6E 20 56 C4 83 6E 20 41 6E 08 32 30 30 34 30 31 31 35 08 43 4E 54 54 2D 4B 34 36
 
 VERIFY_DEFAULT_PIN
 80 20 00 00 06 31 32 33 34 35 36
@@ -85,7 +85,7 @@ Trạng thái: instance mới đã SELECT.
 WRITE_P1           => 90 00
 VERIFY_DEFAULT_PIN => 90 00
 READ_PROFILE_MAX_LE
-=> 01 05 53 56 30 30 31 10 4E 67 75 79 E1 BB 85 6E 20 56 C4 83 6E 20 41 6E 08 32 30 30 34 30 31 31 35 08 43 4E 54 54 2D 4B 34 36 90 00
+=> 01 07 53 56 30 30 31 32 33 10 4E 67 75 79 E1 BB 85 6E 20 56 C4 83 6E 20 41 6E 08 32 30 30 34 30 31 31 35 08 43 4E 54 54 2D 4B 34 36 90 00
 ```
 
 So sánh response data byte-for-byte với P1. Không có ciphertext cố định vì khóa và IV sinh ngẫu nhiên.
@@ -108,7 +108,7 @@ Trạng thái: đã ghi P1.
 ```text
 80 20 00 00 06 31 32 33 34 35 36 => 90 00
 80 41 00 00 7D
-=> <đúng 42 byte P1> 90 00
+=> <đúng 44 byte P1> 90 00
 80 41 00 00 7D                     => 69 82
 ```
 
@@ -158,10 +158,10 @@ Payload 126 byte gồm: version `01`; studentId length `10` + 16 byte `41`; full
 
 ### T04_08 — Sai định dạng bị từ chối
 
-Payload 17 byte dùng UTF-8 overlong `C0 AF` trong fullName:
+Payload 23 byte có mã sinh viên hợp lệ và dùng UTF-8 overlong `C0 AF` trong fullName:
 
 ```text
-80 40 00 00 11 01 01 41 02 C0 AF 08 32 30 30 34 30 31 31 35 01 58
+80 40 00 00 17 01 07 53 56 30 30 31 32 33 02 C0 AF 08 32 30 30 34 30 31 31 35 01 58
 => 6A 80
 ```
 
@@ -176,7 +176,7 @@ Kiểm tra trạng thái trên instance mới:
 Trạng thái: instance mới, JCIDE debugger mở được field applet.
 
 1. Gửi `WRITE_P1` → `90 00`.
-2. Ghi lại 16 byte `profileIv` và 42/48 byte đầu liên quan của `profileCiphertext` trong debugger; không đưa giá trị này vào Git/log công khai.
+2. Ghi lại 16 byte `profileIv` và 44/48 byte đầu liên quan của `profileCiphertext` trong debugger; không đưa giá trị này vào Git/log công khai.
 3. Gửi lại cùng `WRITE_P1` → `90 00`.
 4. So sánh trong debugger.
 

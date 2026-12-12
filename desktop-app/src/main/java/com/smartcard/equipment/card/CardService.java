@@ -69,7 +69,8 @@ public final class CardService implements AutoCloseable {
             if (!selectResponse.isSuccess()) {
                 disconnectQuietly(candidate);
                 throw CardOperationException.status(
-                        "SELECT applet", selectResponse.getStatusWord());
+                        "SELECT applet AID " + toHex(appletAid),
+                        selectResponse.getStatusWord());
             }
 
             card = candidate;

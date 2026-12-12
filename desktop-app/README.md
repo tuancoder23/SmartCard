@@ -42,6 +42,21 @@ SDK riêng. Tham khảo [OpenJFX Maven](https://openjfx.io/openjfx-docs/maven),
 [Apache Maven trên Windows](https://maven.apache.org/guides/getting-started/windows-prerequisites.html)
 và [Temurin JDK 17](https://adoptium.net/temurin/releases/?version=17).
 
+## Cấu hình MySQL và kiểm tra trùng mã sinh viên
+
+Chạy migration `../database/migrations/V001__create_student_card_registry.sql`
+trên MySQL 8, sau đó cung cấp cấu hình bằng biến môi trường của tiến trình desktop:
+
+```powershell
+$env:SMARTCARD_DB_URL = "jdbc:mysql://localhost:3306/smartcard"
+$env:SMARTCARD_DB_USER = "<runtime-user>"
+$env:SMARTCARD_DB_PASSWORD = "<runtime-password>"
+```
+
+Không ghi giá trị thật vào source hoặc commit file cấu hình local. Khi ghi hồ sơ,
+desktop dùng Card ID 8 byte để bảo đảm một mã sinh viên chỉ thuộc một thẻ và một
+thẻ chỉ thuộc một mã. Ghi/cập nhật lại đúng cặp mã-thẻ được phép.
+
 ## Build và chạy
 
 ```powershell
@@ -72,7 +87,8 @@ hoặc HTTP bridge để thay thế.
 3. Nhập PIN demo đang cấu hình trên instance Applet; giá trị PIN không nằm trong
    desktop source hoặc tài liệu này.
 4. Xác thực rồi đọc hồ sơ. Lần đọc tiếp theo phải xác thực lại.
-5. Nhập hồ sơ giả, chọn ảnh giả ở khung bên trái rồi bấm
+5. Nhập mã dạng `SV` + 5..12 chữ số, ngày sinh tương ứng tuổi 16..100, hồ sơ giả;
+   chọn ảnh giả ở khung bên trái rồi bấm
    **Ghi / cập nhật hồ sơ demo**.
 6. Xác thực lại và bấm **Đọc hồ sơ**. GUI đọc ảnh trước, đọc Profile v1 sau và
    hiển thị lại ảnh ở khung bên trái.

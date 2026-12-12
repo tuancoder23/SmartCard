@@ -27,6 +27,7 @@ Source trong package `equipmentcard` được chia theo trách nhiệm:
 | `CryptoManager` | AES-CBC, PKCS#7, CBC-MAC, IV/key generation và transient workspace |
 | `PhotoStorage` | Vùng Photo v1 persistent 12 KiB và trạng thái ghi tuần tự/commit |
 | `PhotoCryptoManager` | Mã hóa chunk AES-CBC, MAC fixed-capacity và đọc ảnh theo block |
+| `JpegValidator` | Kiểm tra marker JPEG baseline và kích thước SOF0 theo luồng ghi |
 
 `equipmentcard` vẫn là Applet duy nhất. Các helper không cấp phát object trong
 `process()`; các object manager được tạo một lần khi install.
@@ -68,7 +69,7 @@ TASK 05 chưa có repository/database layer vì MySQL nằm ngoài phạm vi MVP
 - Không lưu PIN thuần, khóa AES thuần hoặc bí mật xác thực của thẻ.
 - DDL/migration phải có version và có thể chạy lặp lại theo quy ước migration được nhóm chọn sau.
 
-`database/` hiện chưa có DDL/migration. `DATABASE_DESIGN.md` chỉ là mô hình khái
+`database/` có migration registry tối thiểu cho mapping unique mã sinh viên/thẻ. `DATABASE_DESIGN.md` vẫn là mô hình khái
 niệm, vì vậy chưa được dùng làm schema triển khai.
 
 ## 3. Luồng phụ thuộc

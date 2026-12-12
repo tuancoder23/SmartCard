@@ -56,6 +56,8 @@ public final class ApduResponse {
                 return "Độ dài APDU không hợp lệ";
             case 0x6A80:
                 return "Dữ liệu không hợp lệ";
+            case 0x6A82:
+                return "Không tìm thấy applet; hãy nạp CAP và cài đúng AID trên thẻ/simulator";
             case 0x6A86:
                 return "P1/P2 không hợp lệ";
             case 0x6A88:

@@ -67,6 +67,9 @@ không ghi PIN hoặc payload JPEG vào log runtime.
 | P05-12 | Sửa ciphertext/MAC bằng debugger | `69 88`, ảnh bị vô hiệu hóa |
 | P05-13 | `DELETE_PHOTO` rồi đọc lại | `6A 88` sau xác thực |
 | P05-14 | JPEG đúng 12.288 byte | ciphertext dài 12.304 byte, commit/read thành công |
+| P05-15 | SOF0 khai báo kích thước khác 128 × 192 | Chunk chứa SOF0 trả `6A 80` |
+| P05-16 | Thiếu SOF0 hoặc SOS | Chunk/`COMMIT` trả `6A 80` |
+| P05-17 | Có dữ liệu sau EOI | Chunk chứa dữ liệu thừa trả `6A 80` |
 
 ## Điều kiện chấp nhận
 

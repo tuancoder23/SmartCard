@@ -4,6 +4,7 @@ import com.smartcard.equipment.card.ApduCommands;
 import com.smartcard.equipment.card.ApduResponse;
 import com.smartcard.equipment.card.CardOperationException;
 import com.smartcard.equipment.card.CardService;
+import com.smartcard.equipment.database.StudentRegistry;
 import com.smartcard.equipment.model.StudentPhoto;
 import com.smartcard.equipment.model.StudentProfile;
 import com.smartcard.equipment.service.StudentPhotoService;
@@ -43,6 +44,7 @@ public final class DashboardController {
     private final CardService cardService = new CardService();
     private final StudentProfileService profileService = new StudentProfileService();
     private final StudentPhotoService photoService = new StudentPhotoService();
+    private final StudentRegistry studentRegistry = new StudentRegistry();
     private final ExecutorService cardExecutor = Executors.newSingleThreadExecutor(
             new DaemonThreadFactory());
 
@@ -292,21 +294,35 @@ public final class DashboardController {
         execute(
                 "Ghi hồ sơ demo",
                 () -> {
+                    byte[] cardId = null;
                     try {
-                        cardService.transmit(
-                                "WRITE_PROFILE", ApduCommands.writeProfile(payload))
-                                .requireSuccess("Ghi hồ sơ demo");
-                        if (updatePhoto) {
-                            if (photoSnapshot == null) {
+                        cardId = requireDataLength(
                                 cardService.transmit(
-                                        "DELETE_PHOTO", ApduCommands.deletePhoto())
-                                        .requireSuccess("Xóa ảnh sinh viên");
-                            } else {
-                                writePhotoToCard(photoSnapshot);
+                                        "GET_CARD_ID", ApduCommands.getCardId())
+                                        .requireSuccess("Đọc mã thẻ để kiểm tra trùng"),
+                                8,
+                                "Mã thẻ");
+                        try (StudentRegistry.Registration registration =
+                                studentRegistry.reserve(profile.getStudentId(), cardId)) {
+                            cardService.transmit(
+                                    "WRITE_PROFILE", ApduCommands.writeProfile(payload))
+                                    .requireSuccess("Ghi hồ sơ demo");
+                            if (updatePhoto) {
+                                if (photoSnapshot == null) {
+                                    cardService.transmit(
+                                            "DELETE_PHOTO", ApduCommands.deletePhoto())
+                                            .requireSuccess("Xóa ảnh sinh viên");
+                                } else {
+                                    writePhotoToCard(photoSnapshot);
+                                }
                             }
+                            registration.commit();
                         }
                         return null;
                     } finally {
+                        if (cardId != null) {
+                            Arrays.fill(cardId, (byte) 0x00);
+                        }
                         Arrays.fill(payload, (byte) 0x00);
                     }
                 },

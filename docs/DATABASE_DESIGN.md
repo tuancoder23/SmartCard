@@ -2,7 +2,9 @@
 
 ## 1. Phạm vi
 
-Tài liệu định hướng mô hình dữ liệu MySQL 8 cho hệ thống quản lý thiết bị. Chưa có DDL, tên bảng chính thức hay migration; các entity dưới đây là mô hình khái niệm cần xác nhận theo nghiệp vụ.
+Tài liệu định hướng mô hình dữ liệu MySQL 8 cho hệ thống quản lý thiết bị. Migration đầu tiên chỉ triển khai registry tối thiểu để bảo đảm một mã sinh viên không được gán cho nhiều thẻ; các entity nghiệp vụ còn lại vẫn là mô hình khái niệm cần xác nhận.
+
+Migration hiện có: `database/migrations/V001__create_student_card_registry.sql`.
 
 ## 2. Mô hình khái niệm
 
@@ -16,9 +18,23 @@ Tài liệu định hướng mô hình dữ liệu MySQL 8 cho hệ thống qu�
 
 Tên entity và quan hệ đều là `TBD`; không dùng bảng này như schema triển khai.
 
+### Registry sinh viên/thẻ đã triển khai
+
+`student_card_registry` chỉ lưu liên kết tối thiểu:
+
+- `student_id`: khóa chính, ASCII `SV` + 5..12 chữ số.
+- `card_id`: đúng 8 byte và có unique constraint.
+- `created_at`, `updated_at`: timestamp do MySQL quản lý.
+
+Desktop mở transaction isolation `SERIALIZABLE`, khóa mapping trùng bằng
+`SELECT ... FOR UPDATE`, tạo hoặc cập nhật mapping rồi chỉ commit sau khi ghi thẻ
+thành công. Nếu APDU thất bại, transaction được rollback. Nếu card đã ghi nhưng
+commit MySQL thất bại, UI báo rõ cần đối soát vì không có distributed transaction
+giữa Java Card và MySQL.
+
 ## 3. Nguyên tắc dữ liệu
 
-- Mỗi bảng nghiệp vụ cần primary key ổn định; chiến lược ID là `TBD`.
+- Mỗi bảng nghiệp vụ cần primary key ổn định; ngoài registry đã triển khai, chiến lược ID vẫn là `TBD`.
 - Foreign key và uniqueness phải phản ánh invariant đã được nghiệp vụ xác nhận.
 - Thời gian lưu theo một chuẩn thống nhất; timezone, precision và cách biểu diễn là `TBD`.
 - Trạng thái nên có domain rõ ràng, tránh chuỗi tự do không kiểm soát.
@@ -45,6 +61,8 @@ Audit cần ghi đủ ai thực hiện, hành động gì, đối tượng nào,
 
 - Desktop truy cập database qua repository/data-access layer và JDBC.
 - Kết nối phải dùng cấu hình runtime; không nhúng URL có credential.
+- Registry dùng MySQL Connector/J và ba biến môi trường `SMARTCARD_DB_URL`,
+  `SMARTCARD_DB_USER`, `SMARTCARD_DB_PASSWORD`.
 - Dùng prepared statement cho dữ liệu đầu vào.
 - Connection pool, isolation level và timeout là quyết định triển khai cần đo kiểm.
 - Công cụ migration và naming convention sẽ được nhóm chọn trước khi tạo migration đầu tiên.

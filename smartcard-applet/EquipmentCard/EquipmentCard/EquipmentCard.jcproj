@@ -5,6 +5,7 @@
 <CLASS name="ApduConstants"/>
 <CLASS name="ApduUtils"/>
 <CLASS name="CryptoManager"/>
+<CLASS name="JpegValidator"/>
 <CLASS name="PinManager"/>
 <CLASS name="PhotoCryptoManager"/>
 <CLASS name="PhotoStorage"/>

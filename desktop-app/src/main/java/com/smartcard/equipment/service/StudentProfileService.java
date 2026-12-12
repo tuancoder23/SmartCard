@@ -6,8 +6,10 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.Period;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.regex.Pattern;
@@ -16,14 +18,26 @@ import java.util.regex.Pattern;
 public final class StudentProfileService {
 
     private static final int FORMAT_VERSION = 0x01;
-    private static final int MIN_PROFILE_LENGTH = 16;
-    private static final int MAX_PROFILE_LENGTH = 125;
-    private static final int MAX_STUDENT_ID_BYTES = 16;
+    private static final int MIN_PROFILE_LENGTH = 22;
+    private static final int MAX_PROFILE_LENGTH = 123;
+    private static final int MAX_STUDENT_ID_BYTES = 14;
     private static final int MAX_FULL_NAME_BYTES = 64;
     private static final int BIRTH_DATE_BYTES = 8;
     private static final int MAX_CLASS_NAME_BYTES = 32;
     private static final Pattern STUDENT_ID_PATTERN =
-            Pattern.compile("[A-Za-z0-9_-]{1,16}");
+            Pattern.compile("SV[0-9]{5,12}");
+    private static final int MINIMUM_AGE = 16;
+    private static final int MAXIMUM_AGE = 100;
+
+    private final Clock clock;
+
+    public StudentProfileService() {
+        this(Clock.systemDefaultZone());
+    }
+
+    StudentProfileService(Clock clock) {
+        this.clock = java.util.Objects.requireNonNull(clock, "clock");
+    }
 
     public byte[] encode(StudentProfile profile) {
         byte[] studentId = encodeStudentId(profile.getStudentId());
@@ -31,6 +45,7 @@ public final class StudentProfileService {
                 profile.getFullName(),
                 MAX_FULL_NAME_BYTES,
                 "Họ tên");
+        validateBirthDate(profile.getBirthDate());
         byte[] birthDate = DateTimeFormatter.BASIC_ISO_DATE
                 .format(profile.getBirthDate())
                 .getBytes(StandardCharsets.US_ASCII);
@@ -43,7 +58,7 @@ public final class StudentProfileService {
                 + BIRTH_DATE_BYTES + className.length;
         if (totalLength < MIN_PROFILE_LENGTH || totalLength > MAX_PROFILE_LENGTH) {
             throw new IllegalArgumentException(
-                    "Hồ sơ phải có độ dài từ 16 đến 125 byte UTF-8.");
+                    "Hồ sơ phải có độ dài từ 22 đến 123 byte UTF-8.");
         }
 
         ByteArrayOutputStream output = new ByteArrayOutputStream(totalLength);
@@ -93,6 +108,7 @@ public final class StudentProfileService {
         } catch (DateTimeException exception) {
             throw new IllegalArgumentException("Ngày sinh trong thẻ không hợp lệ.");
         }
+        validateBirthDate(birthDate);
 
         byte[] classNameBytes = readField(
                 payload, cursor, MAX_CLASS_NAME_BYTES, "Lớp");
@@ -111,9 +127,23 @@ public final class StudentProfileService {
     private static byte[] encodeStudentId(String value) {
         if (!STUDENT_ID_PATTERN.matcher(value).matches()) {
             throw new IllegalArgumentException(
-                    "Mã sinh viên chỉ gồm A-Z, a-z, 0-9, '-' hoặc '_', tối đa 16 ký tự.");
+                    "Mã sinh viên phải bắt đầu bằng 'SV' và theo sau bởi 5 đến 12 chữ số.");
         }
         return value.getBytes(StandardCharsets.US_ASCII);
+    }
+
+    private void validateBirthDate(LocalDate birthDate) {
+        LocalDate today = LocalDate.now(clock);
+        if (birthDate.isAfter(today)) {
+            throw new IllegalArgumentException("Ngày sinh không được ở tương lai.");
+        }
+        int age = Period.between(birthDate, today).getYears();
+        if (age < MINIMUM_AGE) {
+            throw new IllegalArgumentException("Sinh viên phải đủ 16 tuổi.");
+        }
+        if (age > MAXIMUM_AGE) {
+            throw new IllegalArgumentException("Tuổi sinh viên không được vượt quá 100.");
+        }
     }
 
     private static byte[] encodeText(String value, int maximumBytes, String fieldName) {

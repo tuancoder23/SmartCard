@@ -87,9 +87,9 @@ public final class ApduCommands {
     }
 
     public static CommandAPDU writeProfile(byte[] profilePayload) {
-        if (profilePayload == null || profilePayload.length < 16
-                || profilePayload.length > 125) {
-            throw new IllegalArgumentException("Profile v1 phải có từ 16 đến 125 byte.");
+        if (profilePayload == null || profilePayload.length < 22
+                || profilePayload.length > 123) {
+            throw new IllegalArgumentException("Profile v1 phải có từ 22 đến 123 byte.");
         }
         return new CommandAPDU(
                 CLA_APP, INS_WRITE_PROFILE, 0x00, 0x00, profilePayload);

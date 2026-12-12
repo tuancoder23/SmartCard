@@ -5,8 +5,9 @@ public final class ProfileCodecTest {
 
     private static final byte[] VALID_PROFILE = new byte[] {
         (byte) 0x01,
-        (byte) 0x05,
+        (byte) 0x07,
         (byte) 0x53, (byte) 0x56, (byte) 0x30, (byte) 0x30, (byte) 0x31,
+        (byte) 0x32, (byte) 0x33,
         (byte) 0x10,
         (byte) 0x4E, (byte) 0x67, (byte) 0x75, (byte) 0x79,
         (byte) 0xE1, (byte) 0xBB, (byte) 0x85,
@@ -35,7 +36,7 @@ public final class ProfileCodecTest {
         );
 
         byte[] invalidUtf8 = copyOfValidProfile();
-        invalidUtf8[12] = (byte) 0xC0;
+        invalidUtf8[14] = (byte) 0xC0;
         require(
             !ProfileCodec.isValid(
                 invalidUtf8,
@@ -46,10 +47,10 @@ public final class ProfileCodecTest {
         );
 
         byte[] invalidDate = copyOfValidProfile();
-        invalidDate[29] = (byte) 0x30;
-        invalidDate[30] = (byte) 0x32;
-        invalidDate[31] = (byte) 0x33;
-        invalidDate[32] = (byte) 0x30;
+        invalidDate[31] = (byte) 0x30;
+        invalidDate[32] = (byte) 0x32;
+        invalidDate[33] = (byte) 0x33;
+        invalidDate[34] = (byte) 0x30;
         require(
             !ProfileCodec.isValid(
                 invalidDate,
@@ -86,7 +87,19 @@ public final class ProfileCodecTest {
             "profile shorter than minimum"
         );
 
-        System.out.println("ProfileCodecTest: 5 checks passed");
+        byte[] invalidStudentId = copyOfValidProfile();
+        invalidStudentId[2] = (byte) 0x53;
+        invalidStudentId[3] = (byte) 0x54;
+        require(
+            !ProfileCodec.isValid(
+                invalidStudentId,
+                (short) 0,
+                (short) invalidStudentId.length
+            ),
+            "student ID institution format"
+        );
+
+        System.out.println("ProfileCodecTest: 6 checks passed");
     }
 
     private static byte[] copyOfValidProfile() {

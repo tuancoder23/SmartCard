@@ -105,11 +105,6 @@
                                                 onAction="#readProfileStatus"
                                                 styleClass="button, secondary-button"/>
                                     </HBox>
-                                    <VBox spacing="6.0" styleClass="info-card">
-                                        <Label text="Luồng kết nối" styleClass="card-title"/>
-                                        <Label text="Reader → Card → SELECT F0000000010100 → APDU nghiệp vụ"
-                                               wrapText="true" styleClass="card-body, monospace"/>
-                                    </VBox>
                                 </VBox>
                             </content>
                         </ScrollPane>
@@ -166,7 +161,7 @@
                             <content>
                                 <VBox fx:id="profileActionsPane" spacing="16.0" styleClass="tab-content">
                                     <Label text="Profile v1" styleClass="section-title"/>
-                                    <Label text="Tên và lớp dùng UTF-8; ngày sinh được gửi theo yyyyMMdd. AES/MAC được xử lý trên Applet."
+                                    <Label text="Mã sinh viên: SV + 5–12 chữ số; tuổi hợp lệ: 16–100. AES/MAC được xử lý trên Applet."
                                            wrapText="true" styleClass="section-description"/>
                                     <HBox alignment="TOP_LEFT" spacing="20.0"
                                           styleClass="form-card, profile-form">
@@ -213,7 +208,7 @@
                                             <Label text="Mã sinh viên" GridPane.rowIndex="0"
                                                    styleClass="field-label"/>
                                             <TextField fx:id="studentIdField"
-                                                       promptText="Tối đa 16 byte ASCII"
+                                                       promptText="Ví dụ: SV00123"
                                                        GridPane.columnIndex="1" GridPane.rowIndex="0"/>
                                             <Label text="Họ tên" GridPane.rowIndex="1"
                                                    styleClass="field-label"/>

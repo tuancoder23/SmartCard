@@ -4,10 +4,11 @@ package equipmentcard;
 final class ProfileCodec {
 
     static final byte FORMAT_VERSION = (byte) 0x01;
-    static final short MIN_PROFILE_LENGTH = (short) 16;
-    static final short MAX_PROFILE_LENGTH = (short) 125;
+    static final short MIN_PROFILE_LENGTH = (short) 22;
+    static final short MAX_PROFILE_LENGTH = (short) 123;
 
-    private static final short MAX_STUDENT_ID_LENGTH = (short) 16;
+    private static final short MIN_STUDENT_ID_LENGTH = (short) 7;
+    private static final short MAX_STUDENT_ID_LENGTH = (short) 14;
     private static final short MAX_FULL_NAME_LENGTH = (short) 64;
     private static final short BIRTH_DATE_LENGTH = (short) 8;
     private static final short MAX_CLASS_NAME_LENGTH = (short) 32;
@@ -75,17 +76,17 @@ final class ProfileCodec {
             byte[] buffer,
             short offset,
             short length) {
+        if (length < MIN_STUDENT_ID_LENGTH ||
+            length > MAX_STUDENT_ID_LENGTH ||
+            buffer[offset] != (byte) 0x53 ||
+            buffer[(short) (offset + 1)] != (byte) 0x56) {
+            return false;
+        }
         short endOffset = (short) (offset + length);
+        offset += (short) 2;
         while (offset < endOffset) {
             byte value = buffer[offset++];
-            boolean isUppercase =
-                value >= (byte) 0x41 && value <= (byte) 0x5A;
-            boolean isLowercase =
-                value >= (byte) 0x61 && value <= (byte) 0x7A;
-            boolean isDigit =
-                value >= (byte) 0x30 && value <= (byte) 0x39;
-            if (!isUppercase && !isLowercase && !isDigit &&
-                value != (byte) 0x2D && value != (byte) 0x5F) {
+            if (value < (byte) 0x30 || value > (byte) 0x39) {
                 return false;
             }
         }

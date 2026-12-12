@@ -2,7 +2,7 @@
 
 ## 1. Phạm vi và phiên bản
 
-TASK 04 lưu một hồ sơ sinh viên duy nhất trong applet `equipmentcard`. Payload rõ có phiên bản `0x01`, dùng short APDU và có kích thước tối đa 125 byte. Ảnh sinh viên dùng bản ghi `Photo v1` độc lập mô tả ở mục 9, không được nối vào payload hồ sơ.
+TASK 04 lưu một hồ sơ sinh viên duy nhất trong applet `equipmentcard`. Payload rõ có phiên bản `0x01`, dùng short APDU và có kích thước tối đa 123 byte. Ảnh sinh viên dùng bản ghi `Photo v1` độc lập mô tả ở mục 9, không được nối vào payload hồ sơ.
 
 Các giới hạn dưới đây là giới hạn theo **byte sau khi mã hóa UTF-8**, không phải số ký tự. Client phải từ chối dữ liệu vượt giới hạn; applet kiểm tra lại toàn bộ payload và không cắt chuỗi.
 
@@ -12,8 +12,8 @@ Các giới hạn dưới đây là giới hạn theo **byte sau khi mã hóa UT
 Offset biến thiên | Trường              | Kích thước        | Quy tắc
 -----------------|---------------------|-------------------|---------------------------
 0                | formatVersion       | 1 byte            | Bắt buộc 0x01
-1                | studentIdLength     | 1 byte            | 1..16
-2                | studentId           | 1..16 byte        | ASCII A-Z, a-z, 0-9, - và _
+1                | studentIdLength     | 1 byte            | 7..14
+2                | studentId           | 7..14 byte        | ASCII `SV` + 5..12 chữ số
 ...              | fullNameLength      | 1 byte            | 1..64
 ...              | fullName            | 1..64 byte        | UTF-8 hợp lệ, không control/NUL
 ...              | birthDateLength     | 1 byte            | Bắt buộc 0x08
@@ -28,8 +28,8 @@ Tổng độ dài:
 5 + studentIdLength + fullNameLength + 8 + classNameLength
 ```
 
-- Nhỏ nhất: 16 byte.
-- Lớn nhất: `5 + 16 + 64 + 8 + 32 = 125` byte.
+- Nhỏ nhất: `5 + 7 + 1 + 8 + 1 = 22` byte.
+- Lớn nhất: `5 + 14 + 64 + 8 + 32 = 123` byte.
 - Không được có byte thừa sau `className`.
 - UTF-8 được kiểm tra tới biên code point, gồm chống overlong encoding, surrogate UTF-8 và code point lớn hơn U+10FFFF. Vì applet nhận cả trường rồi mới kiểm tra, applet không cắt giữa chuỗi đa byte.
 
@@ -37,16 +37,16 @@ Tổng độ dài:
 
 Ví dụ giả, không phải dữ liệu sinh viên thật:
 
-- Mã sinh viên: `SV001`.
+- Mã sinh viên: `SV00123`.
 - Họ tên: `Nguyễn Văn An` — 16 byte UTF-8.
 - Ngày sinh: `20040115`.
 - Lớp: `CNTT-K46`.
 
-Payload dài 42 byte (`0x2A`):
+Payload dài 44 byte (`0x2C`):
 
 ```text
 01
-05 53 56 30 30 31
+07 53 56 30 30 31 32 33
 10 4E 67 75 79 E1 BB 85 6E 20 56 C4 83 6E 20 41 6E
 08 32 30 30 34 30 31 31 35
 08 43 4E 54 54 2D 4B 34 36
@@ -55,8 +55,8 @@ Payload dài 42 byte (`0x2A`):
 APDU ghi ở chế độ personalization demo:
 
 ```text
-80 40 00 00 2A
-01 05 53 56 30 30 31
+80 40 00 00 2C
+01 07 53 56 30 30 31 32 33
 10 4E 67 75 79 E1 BB 85 6E 20 56 C4 83 6E 20 41 6E
 08 32 30 30 34 30 31 31 35
 08 43 4E 54 54 2D 4B 34 36
@@ -74,7 +74,7 @@ Hai khóa được sinh từ `RandomData.ALG_SECURE_RANDOM`, nằm trong đối 
 Quy trình ghi:
 
 1. Kiểm tra đầy đủ định dạng payload rõ.
-2. Thêm PKCS#7 padding thủ công tới bội số 16 byte. Với payload tối đa 125 byte, ciphertext tối đa 128 byte.
+2. Thêm PKCS#7 padding thủ công tới bội số 16 byte. Với payload tối đa 123 byte, ciphertext tối đa 128 byte.
 3. Sinh IV mới 16 byte bằng `ALG_SECURE_RANDOM` cho mỗi lần ghi.
 4. Mã hóa bằng `ALG_AES_BLOCK_128_CBC_NOPAD`; padding đã được applet thêm trước khi gọi cipher.
 5. Tính MAC bằng khóa độc lập trên thông điệp **cố định 160 byte**.
@@ -164,7 +164,7 @@ Quyết định contract ngày 30/11/2026 bổ sung một ảnh chân dung độ
 | Dung lượng JPEG rõ tối đa | 12.288 byte (12 KiB) |
 | Kích thước chunk desktop mặc định | 224 byte |
 
-Desktop chịu trách nhiệm đọc JPEG/PNG nguồn đã đúng hướng, crop giữa theo tỷ lệ 2:3, resize về 128 × 192 và mã hóa JPEG RGB. Applet không giải mã JPEG; applet chỉ kiểm tra metadata, giới hạn độ dài, marker JPEG đầu `FF D8`, marker cuối `FF D9`, thứ tự offset và tính toàn vẹn bản ghi.
+Desktop chịu trách nhiệm đọc JPEG/PNG nguồn, crop giữa theo tỷ lệ 2:3, resize về 128 × 192 và mã hóa JPEG RGB baseline. Applet không giải mã pixel JPEG; applet phân tích marker theo luồng, yêu cầu SOI, SOF0 8-bit khai báo đúng 128 × 192, SOS và EOI đúng thứ tự, đồng thời kiểm tra metadata, giới hạn độ dài, thứ tự offset và tính toàn vẹn bản ghi.
 
 Ảnh được ghi bằng ba giai đoạn `BEGIN_PHOTO_WRITE` → nhiều `WRITE_PHOTO_CHUNK` → `COMMIT_PHOTO`. `BEGIN_PHOTO_WRITE` lập tức làm ảnh cũ không còn hợp lệ. Chỉ `COMMIT_PHOTO` sau khi nhận đúng tổng số byte mới đặt `photoValid=true`; reset hoặc lỗi giữa chừng để lại trạng thái không có ảnh hợp lệ.
 

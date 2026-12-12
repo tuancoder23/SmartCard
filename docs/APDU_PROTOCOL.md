@@ -2,7 +2,7 @@
 
 ## 1. Trạng thái tài liệu
 
-Đây là contract giữa applet và client. TASK 02 đã phê duyệt `GET_CARD_ID`. TASK 03 bổ sung `VERIFY_PIN`, `CHANGE_PIN` và `GET_PIN_RETRIES` với chính sách PIN demo được mô tả trong tài liệu này. Các giá trị contract của TASK 03 được chủ dự án phê duyệt ngày 26/11/2026. TASK 04 cấp phát `WRITE_PROFILE`, `READ_PROFILE` và `GET_PROFILE_STATUS` theo yêu cầu của chủ dự án ngày 26/11/2026. Ngày 30/11/2026, contract ảnh `Photo v1` được bổ sung đồng bộ cho applet và desktop theo yêu cầu của chủ dự án. Các lệnh ngoài danh mục vẫn giữ ở trạng thái `TBD`.
+Đây là contract giữa applet và client. TASK 02 đã phê duyệt `GET_CARD_ID`. TASK 03 bổ sung `VERIFY_PIN`, `CHANGE_PIN` và `GET_PIN_RETRIES` với chính sách PIN demo được mô tả trong tài liệu này. Các giá trị contract của TASK 03 được chủ dự án phê duyệt ngày 26/11/2026. TASK 04 cấp phát `WRITE_PROFILE`, `READ_PROFILE` và `GET_PROFILE_STATUS` theo yêu cầu của chủ dự án ngày 26/11/2026. Ngày 30/11/2026, contract ảnh `Photo v1` được bổ sung đồng bộ cho applet và desktop. Ngày 05/12/2026, chủ dự án chấp thuận quy tắc mã sinh viên `SV` + 5..12 chữ số, tuổi 16..100 ở desktop và kiểm tra SOF0 128 × 192 trên applet. Các lệnh ngoài danh mục vẫn giữ ở trạng thái `TBD`.
 
 ## 2. Quy ước chung
 
@@ -49,7 +49,7 @@ Bảng này mô tả use case, không cấp phát mã.
 | `GET_CARD_ID` | `0x80` | `0x10` | `0x0000` | Không có | 8 byte | Xem mục 6 |
 | `CHANGE_PIN` | `0x80` | `0x21` | `0x0000` | PIN cũ + PIN mới | Không có | Xem mục 8 |
 | `GET_PIN_RETRIES` | `0x80` | `0x22` | `0x0000` | Không có | 1 byte | Xem mục 9 |
-| `WRITE_PROFILE` | `0x80` | `0x40` | `0x0000` | Profile v1, 16..125 byte | Không có | Xem mục 11 |
+| `WRITE_PROFILE` | `0x80` | `0x40` | `0x0000` | Profile v1, 22..123 byte | Không có | Xem mục 11 |
 | `READ_PROFILE` | `0x80` | `0x41` | `0x0000` | Không có | Profile v1 | Xem mục 12 |
 | `GET_PROFILE_STATUS` | `0x80` | `0x42` | `0x0000` | Không có | 1 byte | Xem mục 13 |
 | `BEGIN_PHOTO_WRITE` | `0x80` | `0x50` | `0x0000` | Photo metadata v1, 8 byte | Không có | Xem mục 14 |
@@ -142,13 +142,14 @@ Ví dụ đổi `123456` thành `654321`:
 - Command: `80 40 00 00 <Lc> <PROFILE_V1>`.
 - P1/P2: bắt buộc `0x0000`.
 - APDU case: short case 3.
-- `Lc`: 16..125 byte và phải bằng đúng tổng độ dài profile.
+- `Lc`: 22..123 byte và phải bằng đúng tổng độ dài profile.
 - Data: profile v1 theo [CARD_PROFILE_FORMAT.md](CARD_PROFILE_FORMAT.md).
 - Response data: không có.
 - Thành công: `90 00`.
 - Sai P1/P2: `6A 86`.
 - `Lc` ngoài giới hạn hoặc không nhận đủ data: `67 00`.
-- Version, length field, UTF-8, ngày sinh hoặc ký tự mã sinh viên không hợp lệ: `6A 80`.
+- Version, length field, UTF-8, ngày sinh hoặc mã sinh viên không đúng `SV` + 5..12 chữ số: `6A 80`.
+- Desktop từ chối ngày sinh tương lai hoặc tuổi ngoài 16..100 trước khi gửi APDU; applet không có đồng hồ tin cậy nên chỉ kiểm tra ngày Gregorian.
 - Chế độ personalization demo bị tắt hoặc chưa có quyền issuer/admin: `69 82`.
 - Lỗi primitive mật mã runtime không dự kiến: `6F 00`; hồ sơ mới không được đánh dấu hợp lệ.
 
@@ -177,7 +178,7 @@ Ví dụ đọc payload mẫu sau khi xác thực:
 
 ```text
 80 41 00 00 7D
-=> 01 05 53 56 30 30 31 10 4E 67 75 79 E1 BB 85 6E
+=> 01 07 53 56 30 30 31 32 33 10 4E 67 75 79 E1 BB 85 6E
    20 56 C4 83 6E 20 41 6E 08 32 30 30 34 30 31 31 35
    08 43 4E 54 54 2D 4B 34 36 90 00
 ```
@@ -209,13 +210,13 @@ Lệnh này không yêu cầu PIN, không giải mã hồ sơ và không tiết 
 - `Lc`: 3..226; chunk chứa 1..224 byte.
 - Offset unsigned big-endian phải đúng bằng số byte rõ đã nhận; không cho phép gap, overlap hoặc ghi lại chunk đã commit.
 - Chunk chưa phải cuối phải có độ dài là bội số 16. Chunk cuối được applet thêm PKCS#7.
-- Chunk đầu phải bắt đầu `FF D8`; chunk cuối phải kết thúc `FF D9`.
-- Thành công: `90 00`; sai phiên/offset/marker/độ dài logic: `6A 80`; sai APDU length: `67 00`.
+- JPEG phải là baseline: SOI `FF D8`, một SOF0 8-bit khai báo đúng 128 × 192, SOS và EOI `FF D9` đúng thứ tự; không có dữ liệu sau EOI.
+- Thành công: `90 00`; sai phiên/offset/marker/SOF0/kích thước thật/độ dài logic: `6A 80`; sai APDU length: `67 00`.
 
 ## 16. Đặc tả `COMMIT_PHOTO`
 
 - Command: `80 52 00 00`.
-- Chỉ thành công khi đã nhận đúng tổng độ dài, ciphertext/padding đã hoàn tất và MAC được tạo thành công.
+- Chỉ thành công khi đã nhận đúng tổng độ dài, JPEG streaming validator đã hoàn tất tại EOI, ciphertext/padding đã hoàn tất và MAC được tạo thành công.
 - Thành công: `90 00` và `photoValid=true`.
 - Chưa đủ dữ liệu hoặc không có phiên ghi: `6A 80`; lỗi mật mã runtime: `6F 00`.
 

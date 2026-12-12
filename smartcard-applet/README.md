@@ -16,6 +16,8 @@ Các class hiện có:
 - `ProfileCodec`: validation Profile v1/UTF-8/ngày sinh.
 - `ProfileStorage`: encrypted record persistent và transaction metadata.
 - `CryptoManager`: AES-CBC, PKCS#7, CBC-MAC và transient workspace.
+- `PhotoStorage`, `PhotoCryptoManager`: lưu, mã hóa và đọc Photo v1 theo chunk.
+- `JpegValidator`: kiểm tra JPEG baseline, SOF0 8-bit và kích thước thật 128 × 192.
 
 ## Build bằng JCIDE/JCKit 7.3
 

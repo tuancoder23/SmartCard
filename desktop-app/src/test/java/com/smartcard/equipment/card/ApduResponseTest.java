@@ -27,4 +27,11 @@ class ApduResponseTest {
                 new ResponseAPDU(new byte[] {(byte) 0x90, 0x00}));
         assertEquals(response, response.requireSuccess("Test"));
     }
+
+    @Test
+    void explainsAppletNotFoundStatus() {
+        assertEquals(
+                "Không tìm thấy applet; hãy nạp CAP và cài đúng AID trên thẻ/simulator",
+                ApduResponse.describeStatus(0x6A82));
+    }
 }

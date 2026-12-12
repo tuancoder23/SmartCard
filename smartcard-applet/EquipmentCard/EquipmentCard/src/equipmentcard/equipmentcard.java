@@ -17,6 +17,7 @@ public class equipmentcard extends Applet {
     private final CryptoManager cryptoManager;
     private final PhotoStorage photoStorage;
     private final PhotoCryptoManager photoCryptoManager;
+    private final JpegValidator jpegValidator;
 
     private equipmentcard() {
         pinManager = new PinManager();
@@ -24,6 +25,7 @@ public class equipmentcard extends Applet {
         cryptoManager = new CryptoManager();
         photoStorage = new PhotoStorage();
         photoCryptoManager = new PhotoCryptoManager();
+        jpegValidator = new JpegValidator();
     }
 
     public static void install(
@@ -253,6 +255,7 @@ public class equipmentcard extends Applet {
             plaintextLength > PhotoCryptoManager.MAX_PHOTO_LENGTH) {
             ISOException.throwIt(ISO7816.SW_WRONG_DATA);
         }
+        jpegValidator.reset();
         photoCryptoManager.begin(
             photoStorage,
             format,
@@ -305,6 +308,11 @@ public class equipmentcard extends Applet {
             ISOException.throwIt(ISO7816.SW_WRONG_DATA);
         }
 
+        if (!jpegValidator.accept(buffer, chunkOffset, chunkLength)) {
+            photoStorage.invalidate();
+            ISOException.throwIt(ISO7816.SW_WRONG_DATA);
+        }
+
         photoCryptoManager.appendChunk(
             photoStorage,
             buffer,
@@ -320,7 +328,9 @@ public class equipmentcard extends Applet {
         if (!photoStorage.isWriteInProgress() ||
             photoStorage.getReceivedPlaintextLength() !=
                 photoStorage.getPlaintextLength() ||
-            photoStorage.getCiphertextLength() <= (short) 0) {
+            photoStorage.getCiphertextLength() <= (short) 0 ||
+            !jpegValidator.isComplete()) {
+            photoStorage.invalidate();
             ISOException.throwIt(ISO7816.SW_WRONG_DATA);
         }
         photoCryptoManager.commit(photoStorage);

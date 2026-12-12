@@ -57,10 +57,13 @@ Applet instance mới: Có / Không
 
 | ID | Kịch bản | Kết quả mong đợi | Trạng thái |
 |---|---|---|---|
-| D17 | Mã sinh viên có ký tự ngoài contract | Client từ chối trước khi gửi | NOT RUN |
+| D17 | Mã không đúng `SV` + 5..12 chữ số | Client từ chối trước khi gửi | NOT RUN |
 | D18 | Họ tên vượt 64 byte UTF-8 | Client từ chối trước khi gửi | NOT RUN |
 | D19 | Lớp vượt 32 byte UTF-8 | Client từ chối trước khi gửi | NOT RUN |
-| D20 | Ngày sinh trống/không hợp lệ | Client từ chối trước khi gửi | NOT RUN |
+| D20 | Ngày sinh trống, tương lai hoặc tuổi ngoài 16..100 | Client từ chối trước khi gửi | NOT RUN |
+| D29 | Mã sinh viên đã gán cho thẻ khác | MySQL từ chối trước khi gửi WRITE_PROFILE | NOT RUN |
+| D30 | Thẻ đã gán cho mã sinh viên khác | MySQL từ chối trước khi gửi WRITE_PROFILE | NOT RUN |
+| D31 | JPEG khai báo SOF0 khác 128 × 192 | Applet từ chối `6A80` | NOT RUN |
 | D21 | Rút card khi đang thao tác | Báo mất kết nối, chuyển UI về disconnected | NOT RUN |
 | D22 | Đóng simulator khi đang kết nối | Báo lỗi PC/SC, không crash | NOT RUN |
 
@@ -80,6 +83,8 @@ Bộ test kiểm tra:
 - Encode/decode payload tiếng Việt đúng test vector Profile v1.
 - Crop/resize/nén JPEG 128 × 192 và kiểm tra giới hạn 12 KiB.
 - Giới hạn byte UTF-8.
+- Tuổi 16..100, ngày tương lai và định dạng mã sinh viên của trường.
+- Cấu hình MySQL bắt buộc không có credential mặc định trong source.
 - Ánh xạ `63Cx` và status word.
 
 Các test này không chứng minh kết nối PC/SC hoặc runtime Applet.
