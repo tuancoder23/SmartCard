@@ -61,7 +61,7 @@ public final class ApduResponse {
             case 0x6A86:
                 return "P1/P2 không hợp lệ";
             case 0x6A88:
-                return "Chưa có hồ sơ sinh viên";
+                return "Không tìm thấy dữ liệu tham chiếu, hồ sơ hoặc RSA key";
             case 0x6D00:
                 return "Lệnh không được hỗ trợ";
             case 0x6E00:

@@ -293,3 +293,29 @@
     -fx-font-size: 11px;
     -fx-alignment: center;
 }
+
+.management-root {
+    -fx-background-color: white;
+}
+
+.management-tabs > .tab-header-area .tab {
+    -fx-background-color: #edf2f7;
+    -fx-padding: 5px 11px;
+}
+
+.management-tabs > .tab-header-area .tab:selected {
+    -fx-background-color: #d9f5ed;
+}
+
+.management-form {
+    -fx-padding: 12px;
+    -fx-background-color: #f8fafc;
+    -fx-background-radius: 10px;
+    -fx-border-color: #dce4ec;
+    -fx-border-radius: 10px;
+}
+
+.table-view {
+    -fx-border-color: #dce4ec;
+    -fx-border-radius: 8px;
+}

@@ -28,6 +28,7 @@ Source trong package `equipmentcard` được chia theo trách nhiệm:
 | `PhotoStorage` | Vùng Photo v1 persistent 12 KiB và trạng thái ghi tuần tự/commit |
 | `PhotoCryptoManager` | Mã hóa chunk AES-CBC, MAC fixed-capacity và đọc ảnh theo block |
 | `JpegValidator` | Kiểm tra marker JPEG baseline và kích thước SOF0 theo luồng ghi |
+| `RsaAuthenticationManager` | Card ID persistent, RSA CRT-2048 persistent, xuất public component và ký challenge |
 
 `equipmentcard` vẫn là Applet duy nhất. Các helper không cấp phát object trong
 `process()`; các object manager được tạo một lần khi install.
@@ -47,6 +48,7 @@ FXML/CSS -> DashboardController -> CardService -> javax.smartcardio -> Applet
                          |
                          +-> StudentProfileService -> Profile v1 bytes
                          +-> StudentPhotoService   -> Photo v1 JPEG/chunks
+                         +-> RsaCardAuthenticationService -> MySQL trust -> RSA verify
 ```
 
 - `DashboardController` chỉ điều phối form/trạng thái UI; mọi PC/SC I/O chạy trên
@@ -67,10 +69,20 @@ TASK 05 chưa có repository/database layer vì MySQL nằm ngoài phạm vi MVP
 - Artifact database nằm trong `database/`.
 - MySQL 8 lưu dữ liệu quản lý thiết bị, ánh xạ thẻ và lịch sử nghiệp vụ/audit theo schema đã được phê duyệt.
 - Không lưu PIN thuần, khóa AES thuần hoặc bí mật xác thực của thẻ.
-- DDL/migration phải có version và có thể chạy lặp lại theo quy ước migration được nhóm chọn sau.
+- DDL được version hóa bằng Flyway; migration đã áp dụng không được sửa checksum.
+- Migration chạy bằng credential DDL riêng, runtime JavaFX chỉ có quyền DML.
 
-`database/` có migration registry tối thiểu cho mapping unique mã sinh viên/thẻ. `DATABASE_DESIGN.md` vẫn là mô hình khái
-niệm, vì vậy chưa được dùng làm schema triển khai.
+`database/` chứa lịch sử migration từ registry Task 05, RSA trust store Task 06 đến
+schema quản lý nghiệp vụ Task 07. `DATABASE_DESIGN.md` là contract schema đã triển khai.
+
+TASK 06 bổ sung `card_rsa_keys` và `card_auth_audit`. Fingerprint public key là trust identifier; Desktop chỉ chấp nhận challenge-response sau khi toàn bộ key material khớp bản ghi `ACTIVE`. Công cụ phát hành/thu hồi dùng database credential riêng cho đến khi TASK 08 cung cấp Admin/RBAC.
+
+TASK 07 chuẩn hóa registry thành `students`/`cards`, đổi trust store thành
+`trusted_card_keys` và thêm quản lý `equipment`, `users`, `loans`, `loan_items`.
+Controller JavaFX chỉ gọi application service; repository sở hữu JDBC và service
+đặt ranh giới transaction. Một phiếu chứa nhiều thiết bị, được tạo nguyên tử và
+có thể trả từng món. Flyway chạy bằng migration credential riêng; JavaFX runtime
+không có quyền DDL.
 
 ## 3. Luồng phụ thuộc
 

@@ -129,3 +129,12 @@ APDU runtime test trên JAVACOS.
 
 Chủ dự án xác nhận ngày 26/11/2026 rằng chức năng PIN của TASK 03 đã được kiểm thử thành công trên JCIDE/JAVACOS Simulator (`user-confirmed`). Repository chưa chứa log APDU hoặc kết quả tự động; các response trong tài liệu kiểm thử vẫn là test vector mong đợi, không phải báo cáo PASS tự động.
 
+## RSA Authentication của TASK 06
+
+- Instance mới sinh Card ID ngẫu nhiên 8 byte và RSA CRT-2048 key pair persistent khi install.
+- `GET_RSA_KEY_INFO` (`80 60`), `GET_RSA_PUBLIC_COMPONENT` (`80 61`) và `AUTHENTICATE_CHALLENGE` (`80 62`) theo `docs/APDU_PROTOCOL.md`.
+- Public exponent được khóa ở 65537; private CRT parameters không có APDU xuất.
+- Applet ký `SC-AUTH1 || 01 || challenge32` bằng SHA-256 with RSA PKCS#1 v1.5.
+- Desktop tự dựng X.509 SPKI, tính SHA-256 fingerprint, đối chiếu MySQL rồi mới chấp nhận chữ ký.
+- Test vector và điều kiện runtime nằm trong `tests/TASK06_RSA_TEST.md`.
+

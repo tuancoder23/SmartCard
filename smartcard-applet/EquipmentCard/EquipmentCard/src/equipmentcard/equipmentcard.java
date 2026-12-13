@@ -18,6 +18,7 @@ public class equipmentcard extends Applet {
     private final PhotoStorage photoStorage;
     private final PhotoCryptoManager photoCryptoManager;
     private final JpegValidator jpegValidator;
+    private final RsaAuthenticationManager rsaAuthenticationManager;
 
     private equipmentcard() {
         pinManager = new PinManager();
@@ -26,6 +27,7 @@ public class equipmentcard extends Applet {
         photoStorage = new PhotoStorage();
         photoCryptoManager = new PhotoCryptoManager();
         jpegValidator = new JpegValidator();
+        rsaAuthenticationManager = new RsaAuthenticationManager();
     }
 
     public static void install(
@@ -91,6 +93,15 @@ public class equipmentcard extends Applet {
             case ApduConstants.INS_DELETE_PHOTO:
                 processDeletePhoto(apdu, buffer);
                 return;
+            case ApduConstants.INS_GET_RSA_KEY_INFO:
+                processGetRsaKeyInfo(apdu, buffer);
+                return;
+            case ApduConstants.INS_GET_RSA_PUBLIC_COMPONENT:
+                processGetRsaPublicComponent(apdu, buffer);
+                return;
+            case ApduConstants.INS_AUTHENTICATE_CHALLENGE:
+                processAuthenticateChallenge(apdu, buffer);
+                return;
             default:
                 ISOException.throwIt(ISO7816.SW_INS_NOT_SUPPORTED);
         }
@@ -100,6 +111,7 @@ public class equipmentcard extends Applet {
         pinManager.resetAuthentication();
         cryptoManager.clearTransientBuffers();
         photoCryptoManager.resetSession();
+        rsaAuthenticationManager.clearTransientState();
     }
 
     private void processGetCardId(APDU apdu, byte[] buffer) {
@@ -110,14 +122,7 @@ public class equipmentcard extends Applet {
             ApduConstants.CARD_ID_LENGTH
         );
 
-        buffer[0] = (byte) 0x01;
-        buffer[1] = (byte) 0x02;
-        buffer[2] = (byte) 0x03;
-        buffer[3] = (byte) 0x04;
-        buffer[4] = (byte) 0x05;
-        buffer[5] = (byte) 0x06;
-        buffer[6] = (byte) 0x07;
-        buffer[7] = (byte) 0x08;
+        rsaAuthenticationManager.copyCardId(buffer, (short) 0);
 
         apdu.setOutgoingLength(ApduConstants.CARD_ID_LENGTH);
         apdu.sendBytes((short) 0, ApduConstants.CARD_ID_LENGTH);
@@ -423,6 +428,83 @@ public class equipmentcard extends Applet {
         ApduUtils.checkNoCommandData(apdu);
         photoStorage.invalidate();
         photoCryptoManager.invalidateSession();
+    }
+
+    private void processGetRsaKeyInfo(APDU apdu, byte[] buffer) {
+        ApduUtils.checkP1P2(buffer);
+        ApduUtils.checkNoCommandData(apdu);
+        requireRsaKey();
+        ApduUtils.checkExactOutgoingLength(
+            apdu,
+            ApduConstants.RSA_KEY_INFO_LENGTH
+        );
+
+        buffer[0] = RsaAuthenticationManager.PROTOCOL_VERSION;
+        buffer[1] = RsaAuthenticationManager.KEY_ALGORITHM_RSA;
+        buffer[2] = RsaAuthenticationManager.SIGNATURE_ALGORITHM_SHA256_RSA_PKCS1;
+        Util.setShort(buffer, (short) 3, RsaAuthenticationManager.KEY_SIZE_BITS);
+        buffer[5] = (byte) RsaAuthenticationManager.EXPONENT_LENGTH;
+        apdu.setOutgoingLength(ApduConstants.RSA_KEY_INFO_LENGTH);
+        apdu.sendBytes((short) 0, ApduConstants.RSA_KEY_INFO_LENGTH);
+    }
+
+    private void processGetRsaPublicComponent(APDU apdu, byte[] buffer) {
+        if (buffer[ISO7816.OFFSET_P2] != (byte) 0x00) {
+            ISOException.throwIt(ISO7816.SW_INCORRECT_P1P2);
+        }
+        byte component = buffer[ISO7816.OFFSET_P1];
+        if (component != RsaAuthenticationManager.COMPONENT_MODULUS &&
+            component != RsaAuthenticationManager.COMPONENT_EXPONENT) {
+            ISOException.throwIt(ISO7816.SW_INCORRECT_P1P2);
+        }
+        ApduUtils.checkNoCommandData(apdu);
+        requireRsaKey();
+
+        short componentLength = rsaAuthenticationManager.getPublicComponent(
+            component,
+            buffer,
+            (short) 0
+        );
+        if ((component == RsaAuthenticationManager.COMPONENT_MODULUS &&
+                componentLength != RsaAuthenticationManager.MODULUS_LENGTH) ||
+            (component == RsaAuthenticationManager.COMPONENT_EXPONENT &&
+                componentLength != RsaAuthenticationManager.EXPONENT_LENGTH)) {
+            ISOException.throwIt(ISO7816.SW_UNKNOWN);
+        }
+        ApduUtils.checkExactOutgoingLength(apdu, componentLength);
+        apdu.setOutgoingLength(componentLength);
+        apdu.sendBytes((short) 0, componentLength);
+    }
+
+    private void processAuthenticateChallenge(APDU apdu, byte[] buffer) {
+        ApduUtils.checkP1P2(buffer);
+        short challengeOffset = ApduUtils.receiveCommandData(
+            apdu,
+            ApduConstants.RSA_CHALLENGE_LENGTH
+        );
+        requireRsaKey();
+        ApduUtils.checkExactOutgoingLength(
+            apdu,
+            ApduConstants.RSA_SIGNATURE_LENGTH
+        );
+
+        short signatureLength = rsaAuthenticationManager.signChallenge(
+            buffer,
+            challengeOffset,
+            buffer,
+            (short) 0
+        );
+        if (signatureLength != ApduConstants.RSA_SIGNATURE_LENGTH) {
+            ISOException.throwIt(ISO7816.SW_UNKNOWN);
+        }
+        apdu.setOutgoingLength(signatureLength);
+        apdu.sendBytes((short) 0, signatureLength);
+    }
+
+    private void requireRsaKey() {
+        if (!rsaAuthenticationManager.isInitialized()) {
+            ISOException.throwIt(ApduConstants.SW_REFERENCE_DATA_NOT_FOUND);
+        }
     }
 
     private void requireDemoPersonalization() {

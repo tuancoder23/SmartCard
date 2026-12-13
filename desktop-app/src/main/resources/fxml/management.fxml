@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.smartcard.equipment.controller.ManagementController"
+      spacing="12.0" styleClass="management-root">
+    <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
+    <Label fx:id="managementStatusLabel" text="Đang tải dữ liệu MySQL…"
+           wrapText="true" styleClass="operation-status, status-info"/>
+    <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS" styleClass="management-tabs">
+        <tabs>
+            <Tab text="Sinh viên">
+                <BorderPane>
+                    <top>
+                        <GridPane hgap="10" vgap="8" styleClass="management-form">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="95"/><ColumnConstraints hgrow="ALWAYS"/>
+                                <ColumnConstraints minWidth="75"/><ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
+                            <Label text="Mã sinh viên" styleClass="field-label"/>
+                            <TextField fx:id="studentCodeField" promptText="SV12345"
+                                       GridPane.columnIndex="1"/>
+                            <Label text="Họ tên" styleClass="field-label" GridPane.columnIndex="2"/>
+                            <TextField fx:id="studentNameField" GridPane.columnIndex="3"/>
+                            <Label text="Ngày sinh" styleClass="field-label" GridPane.rowIndex="1"/>
+                            <DatePicker fx:id="studentBirthPicker" GridPane.columnIndex="1"
+                                        GridPane.rowIndex="1"/>
+                            <Label text="Lớp" styleClass="field-label" GridPane.columnIndex="2"
+                                   GridPane.rowIndex="1"/>
+                            <TextField fx:id="studentClassField" GridPane.columnIndex="3"
+                                       GridPane.rowIndex="1"/>
+                            <Label text="Trạng thái" styleClass="field-label" GridPane.rowIndex="2"/>
+                            <ComboBox fx:id="studentStatusBox" GridPane.columnIndex="1"
+                                      GridPane.rowIndex="2"/>
+                            <HBox spacing="8" GridPane.columnIndex="2" GridPane.columnSpan="2"
+                                  GridPane.rowIndex="2">
+                                <Button text="Thêm" onAction="#createStudent"
+                                        styleClass="button, primary-button"/>
+                                <Button text="Cập nhật" onAction="#updateStudent"
+                                        styleClass="button, secondary-button"/>
+                                <Button text="Xóa" onAction="#deleteStudent"
+                                        styleClass="button, danger-button"/>
+                                <Button text="Làm trống" onAction="#clearStudentForm"
+                                        styleClass="button, secondary-button"/>
+                            </HBox>
+                            <Label text="Tìm kiếm" styleClass="field-label" GridPane.rowIndex="3"/>
+                            <TextField fx:id="studentSearchField" promptText="Mã, họ tên hoặc lớp"
+                                       GridPane.columnIndex="1" GridPane.columnSpan="2"
+                                       GridPane.rowIndex="3"/>
+                            <Button text="Tìm" onAction="#searchStudents"
+                                    GridPane.columnIndex="3" GridPane.rowIndex="3"
+                                    styleClass="button, secondary-button"/>
+                        </GridPane>
+                    </top>
+                    <center>
+                        <TableView fx:id="studentTable" BorderPane.alignment="CENTER">
+                            <columns>
+                                <TableColumn fx:id="studentCodeColumn" text="Mã SV" prefWidth="110"/>
+                                <TableColumn fx:id="studentNameColumn" text="Họ tên" prefWidth="220"/>
+                                <TableColumn fx:id="studentBirthColumn" text="Ngày sinh" prefWidth="110"/>
+                                <TableColumn fx:id="studentClassColumn" text="Lớp" prefWidth="130"/>
+                                <TableColumn fx:id="studentStatusColumn" text="Trạng thái" prefWidth="110"/>
+                            </columns>
+                            <BorderPane.margin><Insets top="10"/></BorderPane.margin>
+                        </TableView>
+                    </center>
+                </BorderPane>
+            </Tab>
+
+            <Tab text="Thiết bị">
+                <BorderPane>
+                    <top>
+                        <GridPane hgap="10" vgap="8" styleClass="management-form">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="95"/><ColumnConstraints hgrow="ALWAYS"/>
+                                <ColumnConstraints minWidth="75"/><ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
+                            <Label text="Mã thiết bị" styleClass="field-label"/>
+                            <TextField fx:id="equipmentCodeField" promptText="LAPTOP-01"
+                                       GridPane.columnIndex="1"/>
+                            <Label text="Tên" styleClass="field-label" GridPane.columnIndex="2"/>
+                            <TextField fx:id="equipmentNameField" GridPane.columnIndex="3"/>
+                            <Label text="Loại" styleClass="field-label" GridPane.rowIndex="1"/>
+                            <TextField fx:id="equipmentCategoryField" GridPane.columnIndex="1"
+                                       GridPane.rowIndex="1"/>
+                            <Label text="Trạng thái" styleClass="field-label" GridPane.columnIndex="2"
+                                   GridPane.rowIndex="1"/>
+                            <ComboBox fx:id="equipmentStatusBox" GridPane.columnIndex="3"
+                                      GridPane.rowIndex="1"/>
+                            <Label text="Mô tả" styleClass="field-label" GridPane.rowIndex="2"/>
+                            <TextArea fx:id="equipmentDescriptionArea" prefRowCount="2"
+                                      wrapText="true" GridPane.columnIndex="1" GridPane.columnSpan="3"
+                                      GridPane.rowIndex="2"/>
+                            <HBox spacing="8" GridPane.columnIndex="1" GridPane.columnSpan="3"
+                                  GridPane.rowIndex="3">
+                                <Button text="Thêm" onAction="#createEquipment"
+                                        styleClass="button, primary-button"/>
+                                <Button text="Cập nhật" onAction="#updateEquipment"
+                                        styleClass="button, secondary-button"/>
+                                <Button text="Xóa" onAction="#deleteEquipment"
+                                        styleClass="button, danger-button"/>
+                                <Button text="Làm trống" onAction="#clearEquipmentForm"
+                                        styleClass="button, secondary-button"/>
+                            </HBox>
+                            <Label text="Tìm kiếm" styleClass="field-label" GridPane.rowIndex="4"/>
+                            <TextField fx:id="equipmentSearchField" promptText="Mã, tên hoặc loại"
+                                       GridPane.columnIndex="1" GridPane.columnSpan="2"
+                                       GridPane.rowIndex="4"/>
+                            <Button text="Tìm" onAction="#searchEquipment"
+                                    GridPane.columnIndex="3" GridPane.rowIndex="4"
+                                    styleClass="button, secondary-button"/>
+                        </GridPane>
+                    </top>
+                    <center>
+                        <TableView fx:id="equipmentTable">
+                            <columns>
+                                <TableColumn fx:id="equipmentCodeColumn" text="Mã" prefWidth="140"/>
+                                <TableColumn fx:id="equipmentNameColumn" text="Tên thiết bị" prefWidth="250"/>
+                                <TableColumn fx:id="equipmentCategoryColumn" text="Loại" prefWidth="180"/>
+                                <TableColumn fx:id="equipmentStatusColumn" text="Trạng thái" prefWidth="140"/>
+                            </columns>
+                            <BorderPane.margin><Insets top="10"/></BorderPane.margin>
+                        </TableView>
+                    </center>
+                </BorderPane>
+            </Tab>
+
+            <Tab text="Mượn / trả">
+                <VBox spacing="10">
+                    <GridPane hgap="10" vgap="8" styleClass="management-form">
+                        <columnConstraints>
+                            <ColumnConstraints minWidth="100"/><ColumnConstraints hgrow="ALWAYS"/>
+                            <ColumnConstraints minWidth="100"/><ColumnConstraints hgrow="ALWAYS"/>
+                        </columnConstraints>
+                        <Label text="Mã sinh viên" styleClass="field-label"/>
+                        <TextField fx:id="loanStudentCodeField" GridPane.columnIndex="1"/>
+                        <Label text="Người xử lý" styleClass="field-label" GridPane.columnIndex="2"/>
+                        <TextField fx:id="loanHandlerField" promptText="username"
+                                   GridPane.columnIndex="3"/>
+                        <Label text="Hạn trả" styleClass="field-label" GridPane.rowIndex="1"/>
+                        <DatePicker fx:id="loanDueDatePicker" GridPane.columnIndex="1"
+                                    GridPane.rowIndex="1"/>
+                        <Label text="Ghi chú" styleClass="field-label" GridPane.columnIndex="2"
+                               GridPane.rowIndex="1"/>
+                        <TextField fx:id="loanNoteField" GridPane.columnIndex="3"
+                                   GridPane.rowIndex="1"/>
+                        <Label text="Mã thiết bị" styleClass="field-label" GridPane.rowIndex="2"/>
+                        <TextArea fx:id="loanEquipmentCodesArea" prefRowCount="2" wrapText="true"
+                                  promptText="LAPTOP-01, MOUSE-02, KEYBOARD-03"
+                                  GridPane.columnIndex="1" GridPane.columnSpan="3"
+                                  GridPane.rowIndex="2"/>
+                        <HBox spacing="8" GridPane.columnIndex="1" GridPane.columnSpan="3"
+                              GridPane.rowIndex="3">
+                            <Button text="Tạo phiếu nhiều thiết bị" onAction="#createLoan"
+                                    styleClass="button, primary-button"/>
+                            <Button text="Làm mới phiếu" onAction="#refreshLoans"
+                                    styleClass="button, secondary-button"/>
+                        </HBox>
+                    </GridPane>
+                    <SplitPane orientation="VERTICAL" VBox.vgrow="ALWAYS" dividerPositions="0.56">
+                        <items>
+                            <TableView fx:id="loanTable">
+                                <columns>
+                                    <TableColumn fx:id="loanCodeColumn" text="Mã phiếu" prefWidth="245"/>
+                                    <TableColumn fx:id="loanStudentColumn" text="Sinh viên" prefWidth="100"/>
+                                    <TableColumn fx:id="loanHandlerColumn" text="Người xử lý" prefWidth="110"/>
+                                    <TableColumn fx:id="loanBorrowedColumn" text="Thời điểm" prefWidth="145"/>
+                                    <TableColumn fx:id="loanStatusColumn" text="Trạng thái" prefWidth="145"/>
+                                    <TableColumn fx:id="loanOutstandingColumn" text="Chưa trả" prefWidth="75"/>
+                                </columns>
+                            </TableView>
+                            <VBox spacing="8">
+                                <TableView fx:id="loanItemTable" VBox.vgrow="ALWAYS">
+                                    <columns>
+                                        <TableColumn fx:id="loanItemCodeColumn" text="Mã thiết bị" prefWidth="150"/>
+                                        <TableColumn fx:id="loanItemNameColumn" text="Tên thiết bị" prefWidth="260"/>
+                                        <TableColumn fx:id="loanItemStatusColumn" text="Trạng thái" prefWidth="130"/>
+                                    </columns>
+                                </TableView>
+                                <HBox spacing="8" alignment="CENTER_LEFT">
+                                    <TextField fx:id="returnNoteField" promptText="Ghi chú khi trả"
+                                               HBox.hgrow="ALWAYS"/>
+                                    <Button text="Trả thiết bị đã chọn"
+                                            onAction="#returnSelectedItem"
+                                            styleClass="button, warning-button"/>
+                                </HBox>
+                            </VBox>
+                        </items>
+                    </SplitPane>
+                </VBox>
+            </Tab>
+
+            <Tab text="Người dùng">
+                <BorderPane>
+                    <top>
+                        <GridPane hgap="10" vgap="8" styleClass="management-form">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="95"/><ColumnConstraints hgrow="ALWAYS"/>
+                                <ColumnConstraints minWidth="95"/><ColumnConstraints hgrow="ALWAYS"/>
+                            </columnConstraints>
+                            <Label text="Username" styleClass="field-label"/>
+                            <TextField fx:id="usernameField" GridPane.columnIndex="1"/>
+                            <Label text="Tên hiển thị" styleClass="field-label" GridPane.columnIndex="2"/>
+                            <TextField fx:id="displayNameField" GridPane.columnIndex="3"/>
+                            <Label text="Mật khẩu" styleClass="field-label" GridPane.rowIndex="1"/>
+                            <PasswordField fx:id="userPasswordField" promptText="Để trống khi không đổi"
+                                           GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                            <Label text="Role" styleClass="field-label" GridPane.columnIndex="2"
+                                   GridPane.rowIndex="1"/>
+                            <ComboBox fx:id="userRoleBox" GridPane.columnIndex="3"
+                                      GridPane.rowIndex="1"/>
+                            <Label text="Trạng thái" styleClass="field-label" GridPane.rowIndex="2"/>
+                            <ComboBox fx:id="userStatusBox" GridPane.columnIndex="1"
+                                      GridPane.rowIndex="2"/>
+                            <HBox spacing="8" GridPane.columnIndex="2" GridPane.columnSpan="2"
+                                  GridPane.rowIndex="2">
+                                <Button text="Thêm" onAction="#createUser"
+                                        styleClass="button, primary-button"/>
+                                <Button text="Cập nhật" onAction="#updateUser"
+                                        styleClass="button, secondary-button"/>
+                                <Button text="Xóa" onAction="#deleteUser"
+                                        styleClass="button, danger-button"/>
+                                <Button text="Làm trống" onAction="#clearUserForm"
+                                        styleClass="button, secondary-button"/>
+                            </HBox>
+                        </GridPane>
+                    </top>
+                    <center>
+                        <TableView fx:id="userTable">
+                            <columns>
+                                <TableColumn fx:id="usernameColumn" text="Username" prefWidth="180"/>
+                                <TableColumn fx:id="displayNameColumn" text="Tên hiển thị" prefWidth="260"/>
+                                <TableColumn fx:id="userRoleColumn" text="Role" prefWidth="130"/>
+                                <TableColumn fx:id="userStatusColumn" text="Trạng thái" prefWidth="130"/>
+                            </columns>
+                            <BorderPane.margin><Insets top="10"/></BorderPane.margin>
+                        </TableView>
+                    </center>
+                </BorderPane>
+            </Tab>
+        </tabs>
+    </TabPane>
+</VBox>

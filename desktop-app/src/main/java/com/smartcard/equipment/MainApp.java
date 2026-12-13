@@ -8,7 +8,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
-/** JavaFX entry point for the Smart Card desktop MVP. */
+/** JavaFX entry point for Smart Card equipment management. */
 public final class MainApp extends Application {
 
     private DashboardController controller;
@@ -24,7 +24,7 @@ public final class MainApp extends Application {
         scene.getStylesheets().add(
                 MainApp.class.getResource("/css/app.css").toExternalForm());
 
-        stage.setTitle("Smart Card Equipment — Desktop MVP");
+        stage.setTitle("Smart Card Equipment Management");
         stage.setMinWidth(1024);
         stage.setMinHeight(680);
         stage.setScene(scene);

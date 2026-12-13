@@ -24,7 +24,14 @@ public final class ApduCommands {
     private static final int INS_GET_PHOTO_INFO = 0x53;
     private static final int INS_READ_PHOTO_CHUNK = 0x54;
     private static final int INS_DELETE_PHOTO = 0x55;
+    private static final int INS_GET_RSA_KEY_INFO = 0x60;
+    private static final int INS_GET_RSA_PUBLIC_COMPONENT = 0x61;
+    private static final int INS_AUTHENTICATE_CHALLENGE = 0x62;
     private static final int PIN_LENGTH = 6;
+
+    public static final int RSA_CHALLENGE_BYTES = 32;
+    public static final int RSA_MODULUS_BYTES = 256;
+    public static final int RSA_SIGNATURE_BYTES = 256;
 
     public static final int PHOTO_CHUNK_BYTES = 224;
 
@@ -181,6 +188,41 @@ public final class ApduCommands {
 
     public static CommandAPDU deletePhoto() {
         return new CommandAPDU(CLA_APP, INS_DELETE_PHOTO, 0x00, 0x00);
+    }
+
+    public static CommandAPDU getRsaKeyInfo() {
+        return new CommandAPDU(CLA_APP, INS_GET_RSA_KEY_INFO, 0x00, 0x00, 6);
+    }
+
+    public static CommandAPDU getRsaModulus() {
+        return new CommandAPDU(
+                CLA_APP,
+                INS_GET_RSA_PUBLIC_COMPONENT,
+                0x00,
+                0x00,
+                RSA_MODULUS_BYTES);
+    }
+
+    public static CommandAPDU getRsaExponent() {
+        return new CommandAPDU(
+                CLA_APP,
+                INS_GET_RSA_PUBLIC_COMPONENT,
+                0x01,
+                0x00,
+                3);
+    }
+
+    public static CommandAPDU authenticateChallenge(byte[] challenge) {
+        if (challenge == null || challenge.length != RSA_CHALLENGE_BYTES) {
+            throw new IllegalArgumentException("Challenge RSA phải có đúng 32 byte.");
+        }
+        return new CommandAPDU(
+                CLA_APP,
+                INS_AUTHENTICATE_CHALLENGE,
+                0x00,
+                0x00,
+                challenge,
+                RSA_SIGNATURE_BYTES);
     }
 
     private static byte[] pinBytes(char[] pin) {

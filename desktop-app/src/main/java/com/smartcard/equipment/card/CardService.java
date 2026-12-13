@@ -13,7 +13,7 @@ import javax.smartcardio.ResponseAPDU;
 import javax.smartcardio.TerminalFactory;
 
 /** Owns one PC/SC connection and serializes SELECT/transmit/disconnect. */
-public final class CardService implements AutoCloseable {
+public final class CardService implements CardTransport, AutoCloseable {
 
     private final byte[] appletAid;
     private Card card;
@@ -85,6 +85,7 @@ public final class CardService implements AutoCloseable {
         }
     }
 
+    @Override
     public synchronized ApduResponse transmit(
             String operation,
             CommandAPDU command) throws CardOperationException {

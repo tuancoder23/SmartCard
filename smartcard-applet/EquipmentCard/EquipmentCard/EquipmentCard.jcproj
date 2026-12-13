@@ -11,6 +11,7 @@
 <CLASS name="PhotoStorage"/>
 <CLASS name="ProfileCodec"/>
 <CLASS name="ProfileStorage"/>
+<CLASS name="RsaAuthenticationManager"/>
 </PKG>
 </USER>
 <BuildPropertyConfig>

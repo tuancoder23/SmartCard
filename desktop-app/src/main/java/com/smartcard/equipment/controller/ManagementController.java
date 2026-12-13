@@ -1,0 +1,543 @@
+package com.smartcard.equipment.controller;
+
+import com.smartcard.equipment.model.Equipment;
+import com.smartcard.equipment.database.DatabaseHealthService;
+import com.smartcard.equipment.model.Loan;
+import com.smartcard.equipment.model.LoanItem;
+import com.smartcard.equipment.model.Student;
+import com.smartcard.equipment.model.UserAccount;
+import com.smartcard.equipment.service.EquipmentManagementService;
+import com.smartcard.equipment.service.LoanService;
+import com.smartcard.equipment.service.StudentManagementService;
+import com.smartcard.equipment.service.UserManagementService;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+import javafx.application.Platform;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.fxml.FXML;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+
+/** Database management tabs; all JDBC work runs off the JavaFX application thread. */
+public final class ManagementController {
+
+    private static final DateTimeFormatter DATE_TIME =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private final StudentManagementService students = new StudentManagementService();
+    private final DatabaseHealthService databaseHealth = new DatabaseHealthService();
+    private final EquipmentManagementService equipment = new EquipmentManagementService();
+    private final UserManagementService users = new UserManagementService();
+    private final LoanService loans = new LoanService();
+    private final ExecutorService databaseExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "smartcard-database-worker");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    @FXML private Label managementStatusLabel;
+
+    @FXML private TableView<Student> studentTable;
+    @FXML private TableColumn<Student, String> studentCodeColumn;
+    @FXML private TableColumn<Student, String> studentNameColumn;
+    @FXML private TableColumn<Student, LocalDate> studentBirthColumn;
+    @FXML private TableColumn<Student, String> studentClassColumn;
+    @FXML private TableColumn<Student, String> studentStatusColumn;
+    @FXML private TextField studentCodeField;
+    @FXML private TextField studentNameField;
+    @FXML private DatePicker studentBirthPicker;
+    @FXML private TextField studentClassField;
+    @FXML private ComboBox<String> studentStatusBox;
+    @FXML private TextField studentSearchField;
+
+    @FXML private TableView<Equipment> equipmentTable;
+    @FXML private TableColumn<Equipment, String> equipmentCodeColumn;
+    @FXML private TableColumn<Equipment, String> equipmentNameColumn;
+    @FXML private TableColumn<Equipment, String> equipmentCategoryColumn;
+    @FXML private TableColumn<Equipment, String> equipmentStatusColumn;
+    @FXML private TextField equipmentCodeField;
+    @FXML private TextField equipmentNameField;
+    @FXML private TextField equipmentCategoryField;
+    @FXML private TextArea equipmentDescriptionArea;
+    @FXML private ComboBox<String> equipmentStatusBox;
+    @FXML private TextField equipmentSearchField;
+
+    @FXML private TableView<UserAccount> userTable;
+    @FXML private TableColumn<UserAccount, String> usernameColumn;
+    @FXML private TableColumn<UserAccount, String> displayNameColumn;
+    @FXML private TableColumn<UserAccount, String> userRoleColumn;
+    @FXML private TableColumn<UserAccount, String> userStatusColumn;
+    @FXML private TextField usernameField;
+    @FXML private TextField displayNameField;
+    @FXML private PasswordField userPasswordField;
+    @FXML private ComboBox<String> userRoleBox;
+    @FXML private ComboBox<String> userStatusBox;
+
+    @FXML private TableView<Loan> loanTable;
+    @FXML private TableColumn<Loan, String> loanCodeColumn;
+    @FXML private TableColumn<Loan, String> loanStudentColumn;
+    @FXML private TableColumn<Loan, String> loanHandlerColumn;
+    @FXML private TableColumn<Loan, String> loanBorrowedColumn;
+    @FXML private TableColumn<Loan, String> loanStatusColumn;
+    @FXML private TableColumn<Loan, Number> loanOutstandingColumn;
+    @FXML private TableView<LoanItem> loanItemTable;
+    @FXML private TableColumn<LoanItem, String> loanItemCodeColumn;
+    @FXML private TableColumn<LoanItem, String> loanItemNameColumn;
+    @FXML private TableColumn<LoanItem, String> loanItemStatusColumn;
+    @FXML private TextField loanStudentCodeField;
+    @FXML private TextField loanHandlerField;
+    @FXML private DatePicker loanDueDatePicker;
+    @FXML private TextArea loanEquipmentCodesArea;
+    @FXML private TextField loanNoteField;
+    @FXML private TextField returnNoteField;
+
+    @FXML
+    private void initialize() {
+        configureTables();
+        studentStatusBox.getItems().setAll("ACTIVE", "INACTIVE");
+        studentStatusBox.setValue("ACTIVE");
+        equipmentStatusBox.getItems().setAll("AVAILABLE", "MAINTENANCE", "RETIRED");
+        equipmentStatusBox.setValue("AVAILABLE");
+        userRoleBox.getItems().setAll("ADMIN", "STAFF", "STUDENT");
+        userRoleBox.setValue("STAFF");
+        userStatusBox.getItems().setAll("ACTIVE", "DISABLED");
+        userStatusBox.setValue("ACTIVE");
+
+        studentTable.getSelectionModel().selectedItemProperty()
+                .addListener((observable, oldValue, value) -> showStudent(value));
+        equipmentTable.getSelectionModel().selectedItemProperty()
+                .addListener((observable, oldValue, value) -> showEquipment(value));
+        userTable.getSelectionModel().selectedItemProperty()
+                .addListener((observable, oldValue, value) -> showUser(value));
+        loanTable.getSelectionModel().selectedItemProperty()
+                .addListener((observable, oldValue, value) -> loadLoanItems(value));
+        refreshAll();
+    }
+
+    private void configureTables() {
+        studentCodeColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().studentCode()));
+        studentNameColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(orEmpty(value.getValue().fullName())));
+        studentBirthColumn.setCellValueFactory(value ->
+                new SimpleObjectProperty<>(value.getValue().birthDate()));
+        studentClassColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(orEmpty(value.getValue().className())));
+        studentStatusColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().status()));
+
+        equipmentCodeColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().equipmentCode()));
+        equipmentNameColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().equipmentName()));
+        equipmentCategoryColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().category()));
+        equipmentStatusColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().status()));
+
+        usernameColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().username()));
+        displayNameColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().displayName()));
+        userRoleColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().role()));
+        userStatusColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().status()));
+
+        loanCodeColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().loanCode()));
+        loanStudentColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().studentCode()));
+        loanHandlerColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().handledBy()));
+        loanBorrowedColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(format(value.getValue().borrowedAt())));
+        loanStatusColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().status()));
+        loanOutstandingColumn.setCellValueFactory(value ->
+                new SimpleObjectProperty<>(value.getValue().outstandingCount()));
+
+        loanItemCodeColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().equipmentCode()));
+        loanItemNameColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().equipmentName()));
+        loanItemStatusColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().status()));
+    }
+
+    @FXML
+    private void refreshAll() {
+        execute(() -> {
+            databaseHealth.requireTask07Schema();
+            return new Snapshot(
+                    students.findAll(), equipment.findAll(), users.findAll(), loans.findAll());
+        },
+                snapshot -> {
+                    studentTable.getItems().setAll(snapshot.students());
+                    equipmentTable.getItems().setAll(snapshot.equipment());
+                    userTable.getItems().setAll(snapshot.users());
+                    loanTable.getItems().setAll(snapshot.loans());
+                    setStatus("Đã tải dữ liệu quản lý từ MySQL.", false);
+                });
+    }
+
+    @FXML
+    private void createStudent() {
+        Student value = studentFromForm(null);
+        execute(() -> students.create(value), created -> {
+            studentTable.getItems().add(created);
+            studentTable.getItems().sort(java.util.Comparator.comparing(Student::studentCode));
+            clearStudentForm();
+            setStatus("Đã thêm sinh viên " + created.studentCode() + ".", false);
+        });
+    }
+
+    @FXML
+    private void updateStudent() {
+        Student selected = requireSelected(studentTable, "Chọn sinh viên cần cập nhật.");
+        if (selected == null) {
+            return;
+        }
+        Student value = studentFromForm(selected.id());
+        execute(() -> {
+            students.update(value);
+            return value;
+        }, updated -> {
+            replace(studentTable, selected, updated);
+            setStatus("Đã cập nhật sinh viên.", false);
+        });
+    }
+
+    @FXML
+    private void deleteStudent() {
+        Student selected = requireSelected(studentTable, "Chọn sinh viên cần xóa.");
+        if (selected == null) {
+            return;
+        }
+        execute(() -> {
+            students.delete(selected.id());
+            return null;
+        }, ignored -> {
+            studentTable.getItems().remove(selected);
+            clearStudentForm();
+            setStatus("Đã xóa sinh viên.", false);
+        });
+    }
+
+    @FXML
+    private void clearStudentForm() {
+        studentTable.getSelectionModel().clearSelection();
+        studentCodeField.clear();
+        studentNameField.clear();
+        studentBirthPicker.setValue(null);
+        studentClassField.clear();
+        studentStatusBox.setValue("ACTIVE");
+    }
+
+    @FXML
+    private void searchStudents() {
+        execute(() -> students.search(studentSearchField.getText()), values -> {
+            studentTable.getItems().setAll(values);
+            setStatus("Tìm thấy " + values.size() + " sinh viên.", false);
+        });
+    }
+
+    @FXML
+    private void createEquipment() {
+        Equipment value = equipmentFromForm(null);
+        execute(() -> equipment.create(value), created -> {
+            equipmentTable.getItems().add(created);
+            clearEquipmentForm();
+            setStatus("Đã thêm thiết bị " + created.equipmentCode() + ".", false);
+        });
+    }
+
+    @FXML
+    private void updateEquipment() {
+        Equipment selected = requireSelected(equipmentTable, "Chọn thiết bị cần cập nhật.");
+        if (selected == null) {
+            return;
+        }
+        Equipment value = equipmentFromForm(selected.id());
+        execute(() -> {
+            equipment.update(value);
+            return value;
+        }, updated -> {
+            replace(equipmentTable, selected, updated);
+            setStatus("Đã cập nhật thiết bị.", false);
+        });
+    }
+
+    @FXML
+    private void deleteEquipment() {
+        Equipment selected = requireSelected(equipmentTable, "Chọn thiết bị cần xóa.");
+        if (selected == null) {
+            return;
+        }
+        execute(() -> {
+            equipment.delete(selected.id());
+            return null;
+        }, ignored -> {
+            equipmentTable.getItems().remove(selected);
+            clearEquipmentForm();
+            setStatus("Đã xóa thiết bị.", false);
+        });
+    }
+
+    @FXML
+    private void clearEquipmentForm() {
+        equipmentTable.getSelectionModel().clearSelection();
+        equipmentCodeField.clear();
+        equipmentNameField.clear();
+        equipmentCategoryField.clear();
+        equipmentDescriptionArea.clear();
+        equipmentStatusBox.setValue("AVAILABLE");
+    }
+
+    @FXML
+    private void searchEquipment() {
+        execute(() -> equipment.search(equipmentSearchField.getText()), values -> {
+            equipmentTable.getItems().setAll(values);
+            setStatus("Tìm thấy " + values.size() + " thiết bị.", false);
+        });
+    }
+
+    @FXML
+    private void createUser() {
+        char[] password = capturePassword();
+        UserAccount value = userFromForm(null);
+        execute(() -> users.create(value, password), created -> {
+            userTable.getItems().add(created);
+            clearUserForm();
+            setStatus("Đã thêm người dùng " + created.username() + ".", false);
+        });
+    }
+
+    @FXML
+    private void updateUser() {
+        UserAccount selected = requireSelected(userTable, "Chọn người dùng cần cập nhật.");
+        if (selected == null) {
+            return;
+        }
+        char[] password = capturePassword();
+        UserAccount value = userFromForm(selected.id());
+        execute(() -> {
+            users.update(value, password);
+            return value;
+        }, updated -> {
+            replace(userTable, selected, updated);
+            setStatus("Đã cập nhật người dùng.", false);
+        });
+    }
+
+    @FXML
+    private void deleteUser() {
+        UserAccount selected = requireSelected(userTable, "Chọn người dùng cần xóa.");
+        if (selected == null) {
+            return;
+        }
+        execute(() -> {
+            users.delete(selected.id());
+            return null;
+        }, ignored -> {
+            userTable.getItems().remove(selected);
+            clearUserForm();
+            setStatus("Đã xóa người dùng.", false);
+        });
+    }
+
+    @FXML
+    private void clearUserForm() {
+        userTable.getSelectionModel().clearSelection();
+        usernameField.clear();
+        displayNameField.clear();
+        userPasswordField.clear();
+        userRoleBox.setValue("STAFF");
+        userStatusBox.setValue("ACTIVE");
+    }
+
+    @FXML
+    private void createLoan() {
+        List<String> codes = Arrays.asList(loanEquipmentCodesArea.getText().split("[,;\\r\\n]+"));
+        LocalDateTime dueAt = loanDueDatePicker.getValue() == null ? null
+                : LocalDateTime.of(loanDueDatePicker.getValue(), LocalTime.of(23, 59, 59));
+        execute(() -> loans.borrow(
+                loanStudentCodeField.getText(), loanHandlerField.getText(), dueAt,
+                codes, loanNoteField.getText()), code -> {
+                    loanEquipmentCodesArea.clear();
+                    loanNoteField.clear();
+                    setStatus("Đã tạo phiếu mượn " + code + ".", false);
+                    refreshLoans();
+                });
+    }
+
+    @FXML
+    private void refreshLoans() {
+        execute(loans::findAll, values -> {
+            loanTable.getItems().setAll(values);
+            loanItemTable.getItems().clear();
+            setStatus("Đã làm mới danh sách phiếu mượn.", false);
+        });
+    }
+
+    @FXML
+    private void returnSelectedItem() {
+        Loan loan = requireSelected(loanTable, "Chọn phiếu mượn.");
+        LoanItem item = requireSelected(loanItemTable, "Chọn thiết bị cần trả.");
+        if (loan == null || item == null) {
+            return;
+        }
+        execute(() -> {
+            loans.returnItem(loan.id(), item.id(), returnNoteField.getText());
+            return null;
+        }, ignored -> {
+            returnNoteField.clear();
+            setStatus("Đã trả thiết bị " + item.equipmentCode() + ".", false);
+            refreshLoans();
+        });
+    }
+
+    private void loadLoanItems(Loan loan) {
+        if (loan == null) {
+            loanItemTable.getItems().clear();
+            return;
+        }
+        execute(() -> loans.findItems(loan.id()), values ->
+                loanItemTable.getItems().setAll(values));
+    }
+
+    private Student studentFromForm(Long id) {
+        return new Student(
+                id, studentCodeField.getText(), studentNameField.getText(),
+                studentBirthPicker.getValue(), studentClassField.getText(),
+                studentStatusBox.getValue());
+    }
+
+    private Equipment equipmentFromForm(Long id) {
+        return new Equipment(
+                id, equipmentCodeField.getText(), equipmentNameField.getText(),
+                equipmentCategoryField.getText(), equipmentDescriptionArea.getText(),
+                equipmentStatusBox.getValue());
+    }
+
+    private UserAccount userFromForm(Long id) {
+        return new UserAccount(
+                id, usernameField.getText(), displayNameField.getText(),
+                userRoleBox.getValue(), userStatusBox.getValue());
+    }
+
+    private void showStudent(Student value) {
+        if (value == null) {
+            return;
+        }
+        studentCodeField.setText(value.studentCode());
+        studentNameField.setText(value.fullName());
+        studentBirthPicker.setValue(value.birthDate());
+        studentClassField.setText(value.className());
+        studentStatusBox.setValue(value.status());
+    }
+
+    private void showEquipment(Equipment value) {
+        if (value == null) {
+            return;
+        }
+        equipmentCodeField.setText(value.equipmentCode());
+        equipmentNameField.setText(value.equipmentName());
+        equipmentCategoryField.setText(value.category());
+        equipmentDescriptionArea.setText(value.description());
+        equipmentStatusBox.setValue(value.status());
+    }
+
+    private void showUser(UserAccount value) {
+        if (value == null) {
+            return;
+        }
+        usernameField.setText(value.username());
+        displayNameField.setText(value.displayName());
+        userPasswordField.clear();
+        userRoleBox.setValue(value.role());
+        userStatusBox.setValue(value.status());
+    }
+
+    private char[] capturePassword() {
+        char[] result = userPasswordField.getText().toCharArray();
+        userPasswordField.clear();
+        return result;
+    }
+
+    private <T> void execute(Callable<T> action, Consumer<T> onSuccess) {
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return action.call();
+            } catch (Exception exception) {
+                throw new CompletionException(exception);
+            }
+        }, databaseExecutor).whenComplete((value, failure) -> Platform.runLater(() -> {
+            if (failure != null) {
+                Throwable cause = failure instanceof CompletionException && failure.getCause() != null
+                        ? failure.getCause() : failure;
+                setStatus(cause.getMessage() == null ? "Lỗi database không xác định."
+                        : cause.getMessage(), true);
+                return;
+            }
+            onSuccess.accept(value);
+        }));
+    }
+
+    private <T> T requireSelected(TableView<T> table, String message) {
+        T value = table.getSelectionModel().getSelectedItem();
+        if (value == null) {
+            setStatus(message, true);
+        }
+        return value;
+    }
+
+    private static <T> void replace(TableView<T> table, T oldValue, T newValue) {
+        int index = table.getItems().indexOf(oldValue);
+        if (index >= 0) {
+            table.getItems().set(index, newValue);
+            table.getSelectionModel().select(index);
+        }
+    }
+
+    private void setStatus(String message, boolean error) {
+        managementStatusLabel.setText(message);
+        managementStatusLabel.getStyleClass().removeAll("status-info", "status-success", "status-error");
+        managementStatusLabel.getStyleClass().add(error ? "status-error" : "status-success");
+    }
+
+    public void shutdown() {
+        databaseExecutor.shutdownNow();
+    }
+
+    private static String orEmpty(String value) {
+        return value == null ? "" : value;
+    }
+
+    private static String format(LocalDateTime value) {
+        return value == null ? "—" : DATE_TIME.format(value);
+    }
+
+    private record Snapshot(
+            List<Student> students,
+            List<Equipment> equipment,
+            List<UserAccount> users,
+            List<Loan> loans) {
+    }
+}

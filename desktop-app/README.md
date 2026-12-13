@@ -15,6 +15,7 @@ encode/decode Profile v1 và chuẩn hóa ảnh JPEG Photo v1 theo contract hi�
 - Chọn JPEG/PNG, crop giữa tỷ lệ 2:3, resize 128 × 192, nén dưới 12 KiB và
   ghi/đọc Photo v1 theo các chunk 224 byte.
 - Nhật ký chỉ ghi tên thao tác/kết quả, không ghi PIN hoặc payload hồ sơ.
+- Xác minh thẻ bằng RSA-2048 challenge-response sau khi public key đã được phát hành trong MySQL.
 
 `PcscSmokeTest` vẫn được giữ làm công cụ chẩn đoán terminal/SELECT tối thiểu.
 
@@ -44,8 +45,8 @@ và [Temurin JDK 17](https://adoptium.net/temurin/releases/?version=17).
 
 ## Cấu hình MySQL và kiểm tra trùng mã sinh viên
 
-Chạy migration `../database/migrations/V001__create_student_card_registry.sql`
-trên MySQL 8, sau đó cung cấp cấu hình bằng biến môi trường của tiến trình desktop:
+Chạy Flyway theo hướng dẫn trong `../database/README.md`, sau đó cung cấp cấu hình
+bằng biến môi trường của tiến trình desktop:
 
 ```powershell
 $env:SMARTCARD_DB_URL = "jdbc:mysql://localhost:3306/smartcard"
@@ -64,6 +65,19 @@ Set-Location desktop-app
 mvn clean test
 mvn javafx:run
 ```
+
+Trước lần chạy Task 07 đầu tiên trên database Task 06, sao lưu schema và chạy
+Flyway theo [`../database/README.md`](../database/README.md). JavaFX có thêm tab
+**Quản lý MySQL** cho CRUD sinh viên, thiết bị, người dùng và phiếu mượn nhiều
+thiết bị. Mật khẩu người dùng được băm PBKDF2; form không hiển thị hash.
+
+MySQL integration test dùng database riêng `smartcard_test`:
+
+```powershell
+mvn -Pmysql-it verify
+```
+
+Chi tiết kiểm thử nằm trong [`TEST_TASK07_DATABASE.md`](TEST_TASK07_DATABASE.md).
 
 Maven cần truy cập Maven Central trong lần build đầu để tải JavaFX và JUnit.
 
@@ -94,6 +108,21 @@ hoặc HTTP bridge để thay thế.
    hiển thị lại ảnh ở khung bên trái.
 
 Không dùng dữ liệu sinh viên thật trong demo.
+
+## Phát hành và thu hồi RSA key
+
+Dùng database account phát hành riêng, không dùng credential người dùng cuối:
+
+```powershell
+mvn compile
+java -cp "target/classes;$env:USERPROFILE\.m2\repository\com\mysql\mysql-connector-j\9.1.0\mysql-connector-j-9.1.0.jar" `
+  com.smartcard.equipment.security.CardKeyAdminTool enroll "<exact-reader-name>"
+
+java -cp "target/classes;$env:USERPROFILE\.m2\repository\com\mysql\mysql-connector-j\9.1.0\mysql-connector-j-9.1.0.jar" `
+  com.smartcard.equipment.security.CardKeyAdminTool revoke "<sha256-fingerprint-hex>"
+```
+
+Enrollment lặp với đúng Card ID/key là idempotent. Key đã `REVOKED` không được tự động kích hoạt lại. GUI chỉ xác minh key `ACTIVE` và không tự động enroll.
 
 ## PC/SC smoke test
 

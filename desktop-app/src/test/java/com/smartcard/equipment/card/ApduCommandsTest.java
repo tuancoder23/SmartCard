@@ -73,6 +73,35 @@ class ApduCommandsTest {
     }
 
     @Test
+    void buildsApprovedRsaCommands() {
+        assertArrayEquals(
+                new byte[] {(byte) 0x80, 0x60, 0x00, 0x00, 0x06},
+                ApduCommands.getRsaKeyInfo().getBytes());
+        assertArrayEquals(
+                new byte[] {(byte) 0x80, 0x61, 0x00, 0x00, 0x00},
+                ApduCommands.getRsaModulus().getBytes());
+        assertArrayEquals(
+                new byte[] {(byte) 0x80, 0x61, 0x01, 0x00, 0x03},
+                ApduCommands.getRsaExponent().getBytes());
+
+        byte[] challenge = new byte[ApduCommands.RSA_CHALLENGE_BYTES];
+        new SecureRandom().nextBytes(challenge);
+        CommandAPDU command = ApduCommands.authenticateChallenge(challenge);
+        assertEquals(0x80, command.getCLA());
+        assertEquals(0x62, command.getINS());
+        assertEquals(32, command.getNc());
+        assertEquals(256, command.getNe());
+        assertArrayEquals(challenge, command.getData());
+    }
+
+    @Test
+    void rejectsInvalidRsaChallengeLength() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> ApduCommands.authenticateChallenge(new byte[31]));
+    }
+
+    @Test
     void encodesRuntimePinWithoutFixtureCredential() {
         char[] pin = randomPin();
         try {

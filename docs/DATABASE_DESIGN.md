@@ -1,78 +1,87 @@
 # Thiết kế cơ sở dữ liệu
 
-## 1. Phạm vi
+## Phạm vi Task 07
 
-Tài liệu định hướng mô hình dữ liệu MySQL 8 cho hệ thống quản lý thiết bị. Migration đầu tiên chỉ triển khai registry tối thiểu để bảo đảm một mã sinh viên không được gán cho nhiều thẻ; các entity nghiệp vụ còn lại vẫn là mô hình khái niệm cần xác nhận.
+MySQL 8 lưu dữ liệu quản lý tập trung. Java Card vẫn bảo vệ PIN, khóa bí mật và
+thực hiện mật mã. Database không lưu PIN, private key, khóa AES, challenge, chữ ký
+RSA hay APDU payload nhạy cảm.
 
-Migration hiện có: `database/migrations/V001__create_student_card_registry.sql`.
+Schema được quản lý bằng Flyway. `V001` và `V002` là nền Task 05/06; Task 07 thêm:
 
-## 2. Mô hình khái niệm
+- `V003__create_task07_management_schema.sql`;
+- `V004__migrate_task06_registry_and_trust_store.sql`.
 
-| Entity dự kiến | Mục đích | Quan hệ chính |
-|---|---|---|
-| Equipment | Thông tin và trạng thái thiết bị | Có thể được gán cho chủ thể/thẻ theo thời gian |
-| CardReference | Tham chiếu không nhạy cảm tới thẻ | Liên kết với assignment; không lưu PIN/khóa |
-| Holder | Cá nhân hoặc đơn vị được cấp quyền | Có thể sở hữu nhiều assignment |
-| Assignment | Lịch sử gán thiết bị/thẻ/chủ thể | Liên kết Equipment, CardReference, Holder |
-| OperationAudit | Dấu vết thao tác nghiệp vụ | Tham chiếu actor, đối tượng và kết quả |
+Không sửa migration đã được áp dụng. Database Task 06 đã tồn tại được baseline ở
+version 2, sau đó chạy V003 và V004. Database sạch chạy đầy đủ V001 đến V004.
 
-Tên entity và quan hệ đều là `TBD`; không dùng bảng này như schema triển khai.
+## Bảng sau Task 07
 
-### Registry sinh viên/thẻ đã triển khai
+| Bảng | Trách nhiệm |
+|---|---|
+| `students` | Hồ sơ quản lý sinh viên và trạng thái hoạt động |
+| `cards` | Card UID 8 byte, chủ sở hữu và vòng đời thẻ |
+| `trusted_card_keys` | RSA public key/fingerprint ACTIVE hoặc REVOKED |
+| `card_auth_audit` | Audit append-only của xác minh RSA |
+| `equipment` | Một dòng cho một thiết bị vật lý có mã duy nhất |
+| `users` | Tài khoản ADMIN/STAFF/STUDENT; chỉ lưu PBKDF2 hash |
+| `loans` | Header của một phiếu mượn nhiều thiết bị |
+| `loan_items` | Các thiết bị và trạng thái trả riêng trong phiếu |
+| `flyway_schema_history` | Lịch sử migration do Flyway quản lý |
 
-`student_card_registry` chỉ lưu liên kết tối thiểu:
+`student_card_registry` được chuyển dữ liệu sang `students`/`cards` rồi xóa.
+`card_rsa_keys` được đổi tên thành `trusted_card_keys`; ID và audit Task 06 được giữ.
 
-- `student_id`: khóa chính, ASCII `SV` + 5..12 chữ số.
-- `card_id`: đúng 8 byte và có unique constraint.
-- `created_at`, `updated_at`: timestamp do MySQL quản lý.
+## Quan hệ và invariant
 
-Desktop mở transaction isolation `SERIALIZABLE`, khóa mapping trùng bằng
-`SELECT ... FOR UPDATE`, tạo hoặc cập nhật mapping rồi chỉ commit sau khi ghi thẻ
-thành công. Nếu APDU thất bại, transaction được rollback. Nếu card đã ghi nhưng
-commit MySQL thất bại, UI báo rõ cần đối soát vì không có distributed transaction
-giữa Java Card và MySQL.
+```text
+students 1 ─── 0..1 cards 1 ─── 0..1 trusted_card_keys
+    │                  │                    │
+    │                  │                    └──< card_auth_audit
+    │                  └──< loans
+    └──< loans >── users
+            │
+            └──< loan_items >── equipment
+```
 
-## 3. Nguyên tắc dữ liệu
+- Mã sinh viên là `SV` + 5..12 chữ số và unique.
+- Card UID đúng 8 byte, unique; một sinh viên có tối đa một card đang liên kết.
+- Mã thiết bị và username unique.
+- Một thiết bị chỉ được mượn khi đang `AVAILABLE`.
+- Một phiếu có một hoặc nhiều `loan_items`.
+- Trả từng món chuyển phiếu sang `PARTIALLY_RETURNED`; trả hết chuyển sang `RETURNED`.
+- Xóa entity đã có quan hệ lịch sử bị foreign key từ chối; dùng trạng thái
+  `INACTIVE`, `DISABLED` hoặc `RETIRED` thay cho xóa.
 
-- Mỗi bảng nghiệp vụ cần primary key ổn định; ngoài registry đã triển khai, chiến lược ID vẫn là `TBD`.
-- Foreign key và uniqueness phải phản ánh invariant đã được nghiệp vụ xác nhận.
-- Thời gian lưu theo một chuẩn thống nhất; timezone, precision và cách biểu diễn là `TBD`.
-- Trạng thái nên có domain rõ ràng, tránh chuỗi tự do không kiểm soát.
-- Dùng transaction cho thao tác thay đổi nhiều bản ghi có cùng invariant.
-- Index xuất phát từ truy vấn thực tế và được kiểm chứng bằng execution plan.
-- Quy tắc xóa mềm, retention, archive và ẩn danh hóa là `TBD`.
+## Transaction
 
-## 4. Dữ liệu nhạy cảm
+Tạo phiếu chạy trong một transaction `SERIALIZABLE`:
 
-Database không được lưu:
+1. Khóa sinh viên, card ACTIVE và người xử lý.
+2. Chuẩn hóa, sắp xếp rồi khóa toàn bộ thiết bị bằng `SELECT ... FOR UPDATE`.
+3. Nếu tất cả `AVAILABLE`, tạo `loans`, `loan_items` và chuyển thiết bị sang
+   `BORROWED`.
+4. Nếu bất kỳ bước nào lỗi, rollback toàn bộ; không tạo phiếu một phần.
 
-- PIN dạng rõ hoặc PIN mặc định.
-- Khóa AES dạng rõ, master key hoặc vật liệu dẫn xuất khóa chưa được bảo vệ.
-- Mật khẩu database trong DDL, migration, seed hoặc source code.
-- APDU payload nhạy cảm trong audit log.
+Trả thiết bị cũng khóa `loan_items` và `equipment`, cập nhật hai bảng trong cùng
+transaction rồi tính lại trạng thái header.
 
-Nếu cần tham chiếu tới thẻ, ưu tiên identifier/token tối thiểu và đánh giá khả năng liên kết danh tính. Credential ứng dụng và secret phải nằm ngoài repository, do môi trường runtime hoặc secret manager cung cấp.
+Ghi Profile lên card giữ quy tắc Task 05: desktop mở transaction sinh viên/card,
+ghi Applet trước, sau đó commit MySQL. Nếu APDU lỗi thì rollback MySQL. Nếu card đã
+ghi nhưng commit database lỗi, UI yêu cầu đối soát vì không có distributed
+transaction giữa Java Card và MySQL.
 
-## 5. Audit
+## Tài khoản và bí mật
 
-Audit cần ghi đủ ai thực hiện, hành động gì, đối tượng nào, thời điểm, kết quả và correlation ID nhưng phải loại bỏ/redact secret. Chính sách chống sửa đổi, retention và quyền đọc audit là `TBD`.
+- Migration account: DDL, chỉ dùng khi chạy Flyway.
+- Runtime account: `SELECT`, `INSERT`, `UPDATE`, `DELETE` trên schema nghiệp vụ;
+  không có `CREATE`, `ALTER`, `DROP`.
+- Test account: toàn quyền chỉ trên schema `smartcard_test`.
+- Credential chỉ đến từ biến môi trường, không nằm trong source/migration.
+- Mật khẩu người dùng được băm PBKDF2-HMAC-SHA256 với salt ngẫu nhiên; UI và
+  repository không đọc password hash trở lại.
 
-## 6. JDBC và migration
+## Thời gian và audit
 
-- Desktop truy cập database qua repository/data-access layer và JDBC.
-- Kết nối phải dùng cấu hình runtime; không nhúng URL có credential.
-- Registry dùng MySQL Connector/J và ba biến môi trường `SMARTCARD_DB_URL`,
-  `SMARTCARD_DB_USER`, `SMARTCARD_DB_PASSWORD`.
-- Dùng prepared statement cho dữ liệu đầu vào.
-- Connection pool, isolation level và timeout là quyết định triển khai cần đo kiểm.
-- Công cụ migration và naming convention sẽ được nhóm chọn trước khi tạo migration đầu tiên.
-
-## 7. Quyết định còn mở
-
-- Use case và cardinality chính xác.
-- Tên bảng/cột, kiểu dữ liệu, ID strategy và constraint.
-- Cách biểu diễn tham chiếu thẻ mà không làm lộ dữ liệu nhạy cảm.
-- Mô hình actor/quyền và tích hợp xác thực.
-- Retention, backup/restore, audit và yêu cầu tuân thủ.
-- Migration tool, seed strategy và quy trình rollback/roll-forward.
-
+MySQL lưu timestamp với precision microsecond. Ứng dụng hiển thị theo timezone máy
+desktop. `card_auth_audit` giữ kết quả `SUCCESS`/`REJECTED`, fingerprint, reader,
+failure code và correlation ID; không lưu dữ liệu mật mã nhạy cảm.

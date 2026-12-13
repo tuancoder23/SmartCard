@@ -2,7 +2,7 @@
 
 ## 1. Trạng thái tài liệu
 
-Đây là contract giữa applet và client. TASK 02 đã phê duyệt `GET_CARD_ID`. TASK 03 bổ sung `VERIFY_PIN`, `CHANGE_PIN` và `GET_PIN_RETRIES` với chính sách PIN demo được mô tả trong tài liệu này. Các giá trị contract của TASK 03 được chủ dự án phê duyệt ngày 26/11/2026. TASK 04 cấp phát `WRITE_PROFILE`, `READ_PROFILE` và `GET_PROFILE_STATUS` theo yêu cầu của chủ dự án ngày 26/11/2026. Ngày 30/11/2026, contract ảnh `Photo v1` được bổ sung đồng bộ cho applet và desktop. Ngày 05/12/2026, chủ dự án chấp thuận quy tắc mã sinh viên `SV` + 5..12 chữ số, tuổi 16..100 ở desktop và kiểm tra SOF0 128 × 192 trên applet. Các lệnh ngoài danh mục vẫn giữ ở trạng thái `TBD`.
+Đây là contract giữa applet và client. TASK 02 đã phê duyệt `GET_CARD_ID`. TASK 03 bổ sung `VERIFY_PIN`, `CHANGE_PIN` và `GET_PIN_RETRIES` với chính sách PIN demo được mô tả trong tài liệu này. Các giá trị contract của TASK 03 được chủ dự án phê duyệt ngày 26/11/2026. TASK 04 cấp phát `WRITE_PROFILE`, `READ_PROFILE` và `GET_PROFILE_STATUS` theo yêu cầu của chủ dự án ngày 26/11/2026. Ngày 30/11/2026, contract ảnh `Photo v1` được bổ sung đồng bộ cho applet và desktop. Ngày 05/12/2026, chủ dự án chấp thuận quy tắc mã sinh viên `SV` + 5..12 chữ số, tuổi 16..100 ở desktop và kiểm tra SOF0 128 × 192 trên applet. Ngày 13/12/2026, TASK 06 được phê duyệt với RSA-2048 CRT, SHA-256 with RSA PKCS#1 v1.5, challenge 32 byte, Card ID ngẫu nhiên persistent và MySQL làm trust store. Các lệnh ngoài danh mục vẫn giữ ở trạng thái `TBD`.
 
 ## 2. Quy ước chung
 
@@ -24,7 +24,7 @@ CLA | INS | P1 | P2 | [Lc] | [Data] | [Le]
 | Trường | Ý nghĩa | Trạng thái |
 |---|---|---|
 | CLA | Class byte | `0x80` cho các lệnh ứng dụng đã phê duyệt |
-| INS | Instruction byte | `0x10`, `0x20`, `0x21`, `0x22`, `0x40`..`0x42`, `0x50`..`0x55`; mã khác TBD |
+| INS | Instruction byte | `0x10`, `0x20`, `0x21`, `0x22`, `0x40`..`0x42`, `0x50`..`0x55`, `0x60`..`0x62`; `0x63` reserved |
 | P1/P2 | Tham số lệnh | TBD cho từng lệnh |
 | Lc | Độ dài dữ liệu gửi | Theo APDU case đã thống nhất |
 | Data | Payload | TBD cho từng lệnh |
@@ -58,6 +58,9 @@ Bảng này mô tả use case, không cấp phát mã.
 | `GET_PHOTO_INFO` | `0x80` | `0x53` | `0x0000` | Không có | Photo metadata v1, 8 byte | Xem mục 17 |
 | `READ_PHOTO_CHUNK` | `0x80` | `0x54` | `0x0000` | Offset 2 byte + length 1 byte | JPEG rõ | Xem mục 18 |
 | `DELETE_PHOTO` | `0x80` | `0x55` | `0x0000` | Không có | Không có | Xem mục 19 |
+| `GET_RSA_KEY_INFO` | `0x80` | `0x60` | `0x0000` | Không có | 6 byte | Xem mục 20 |
+| `GET_RSA_PUBLIC_COMPONENT` | `0x80` | `0x61` | P1 chọn component, P2=`0x00` | Không có | Modulus hoặc exponent | Xem mục 21 |
+| `AUTHENTICATE_CHALLENGE` | `0x80` | `0x62` | `0x0000` | Challenge 32 byte | Chữ ký 256 byte | Xem mục 22 |
 | Lấy phiên bản/capability | TBD | TBD | TBD | TBD | TBD | TBD |
 
 Tên use case cũng có thể thay đổi sau phân tích nghiệp vụ và threat model.
@@ -70,7 +73,7 @@ Tên use case cũng có thể thay đổi sau phân tích nghiệp vụ và thre
 - P1/P2: bắt buộc `0x0000`.
 - Command data: không có.
 - Le: tối thiểu 8 byte; test vector chuẩn dùng `0x08`.
-- Response data: đúng 8 byte `01 02 03 04 05 06 07 08`.
+- Response data: đúng 8 byte Card ID sinh ngẫu nhiên một lần khi cài instance và lưu persistent. Card ID giữ nguyên qua SELECT/deselect/reset, thay đổi khi xóa và cài instance mới.
 - Thành công: `90 00`.
 - CLA không hỗ trợ: `6E 00`.
 - INS không hỗ trợ: `6D 00`.
@@ -244,7 +247,34 @@ Lệnh này không yêu cầu PIN, không giải mã hồ sơ và không tiết 
 - Thành công: `90 00`; applet xóa trạng thái hợp lệ và metadata logic. Vùng ciphertext cũ không còn truy cập được qua APDU.
 - Thiếu quyền: `69 82`; data thừa: `67 00`.
 
-## 20. Mẫu đặc tả lệnh tương lai
+## 20. Đặc tả `GET_RSA_KEY_INFO`
+
+- Command: `80 60 00 00 06`.
+- Response cố định 6 byte: `version=01 | keyAlgorithm=01 | signatureAlgorithm=01 | keyBits=0800 | exponentLength=03`.
+- `keyAlgorithm=01` là RSA; `signatureAlgorithm=01` là SHA-256 with RSA PKCS#1 v1.5.
+- Thành công: `90 00`; key chưa khởi tạo: `6A 88`; sai Le/Lc: `67 00`; sai P1/P2: `6A 86`.
+
+## 21. Đặc tả `GET_RSA_PUBLIC_COMPONENT`
+
+- Modulus: `80 61 00 00 00`; response đúng 256 byte unsigned big-endian, bit cao nhất được đặt.
+- Exponent: `80 61 01 00 03`; response đúng `01 00 01` (65537), unsigned big-endian tối thiểu.
+- P2 bắt buộc `00`; P1 khác `00`/`01`: `6A 86`.
+- Chỉ public modulus/exponent được xuất. Không có APDU đọc private exponent hoặc CRT parameters.
+- Thành công: `90 00`; key chưa khởi tạo: `6A 88`; sai Le/Lc: `67 00`.
+- Desktop dựng `RSAPublicKey`, mã hóa X.509 SubjectPublicKeyInfo DER rồi tính `SHA-256(SPKI_DER)`. Applet không trả fingerprint để tránh dùng dữ liệu tự khai báo làm trust decision.
+
+## 22. Đặc tả `AUTHENTICATE_CHALLENGE`
+
+- Command: `80 62 00 00 20 <CHALLENGE:32> 00`.
+- Challenge do Desktop sinh mới bằng `SecureRandom` cho mỗi lần xác thực.
+- Applet ký thông điệp cố định 41 byte: ASCII `SC-AUTH1` (8 byte) || protocolVersion `01` || challenge (32 byte).
+- Thuật toán: RSA-2048 CRT private key persistent, SHA-256 with RSA PKCS#1 v1.5.
+- Response: đúng 256 byte signature.
+- Thành công: `90 00`; key chưa khởi tạo: `6A 88`; sai challenge/Le: `67 00`; sai P1/P2: `6A 86`; crypto runtime lỗi: `6F 00`.
+- Lệnh chứng minh thẻ giữ private key tương ứng. Desktop chỉ chấp nhận sau khi fingerprint và toàn bộ public material khớp bản ghi `ACTIVE` trong MySQL.
+- Trạng thái `REVOKED` là quyết định phía Desktop/MySQL, không phải status word của Applet.
+
+## 23. Mẫu đặc tả lệnh tương lai
 
 Mỗi lệnh được duyệt sau này phải mô tả đủ:
 
@@ -258,7 +288,7 @@ Mỗi lệnh được duyệt sau này phải mô tả đủ:
 8. Quy tắc log/redaction.
 9. Test vector dương, âm và biên không chứa secret thật.
 
-## 21. Quy trình thay đổi
+## 24. Quy trình thay đổi
 
 Mọi thay đổi giao thức cần A và B cùng review. Implementation applet và desktop không được tự suy đoán giá trị `TBD`; contract và test vector phải được cập nhật đồng bộ.
 

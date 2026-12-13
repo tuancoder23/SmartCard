@@ -14,19 +14,19 @@ Nền tảng quản lý thiết bị sử dụng thẻ thông minh, gồm Java C
 ```text
 smartcard-applet/  Project JCIDE và Java Card Applet chính
 desktop-app/       Ứng dụng desktop/PCSC đang phát triển
-database/          Migration MySQL cho registry mã sinh viên/thẻ
+database/          Flyway migration cho schema quản lý MySQL
 docs/              Tài liệu kiến trúc, giao thức và dữ liệu
 ```
 
 ## Trạng thái hiện tại
 
-TASK 04 đã bổ sung AES-128-CBC, MAC bằng khóa độc lập và lưu một hồ sơ sinh viên có version trong package `smartcard-applet/EquipmentCard/EquipmentCard/src/equipmentcard/`. Applet giữ các lệnh TASK 02/03 và thêm `WRITE_PROFILE`, `READ_PROFILE`, `GET_PROFILE_STATUS`. Source đã được tách theo APDU, PIN, codec, crypto và persistent storage; compile/converter command line bằng toolchain đi kèm JCIDE đã thành công. TASK 05 bổ sung JavaFX Desktop MVP dùng PC/SC, gồm kết nối/SELECT, PIN và Profile v1; runtime GUI/JAVACOS cần được chạy theo checklist trong `desktop-app/TEST_DESKTOP_MVP.md`. MySQL hiện có migration tối thiểu cho registry unique mã sinh viên/thẻ; nghiệp vụ mượn/trả vẫn chưa được triển khai.
+TASK 05 JavaFX Desktop MVP đã được chủ dự án xác nhận kiểm thử hoàn tất. TASK 06 triển khai RSA-2048 challenge-response: Applet sinh RSA CRT key pair và Card ID persistent khi install, Desktop đối chiếu fingerprint SPKI với MySQL rồi verify chữ ký SHA-256 with RSA PKCS#1 v1.5. Task 07 bổ sung Flyway, CRUD sinh viên/thiết bị/người dùng và phiếu mượn nhiều thiết bị có transaction/rollback. Login/RBAC thực thi quyền vẫn chưa nằm trong phạm vi Task 07.
 
 Các quyết định cần được nhóm thống nhất trước khi triển khai:
 
 - Chiến lược versioning cho các lệnh APDU tương lai.
 - Cơ chế xác thực issuer/admin thay cho personalization demo và secure messaging production.
-- Naming convention, migration tool và cấu hình kết nối MySQL.
+- Chính sách retention/backup cho lịch sử mượn và audit.
 - Cấu trúc Maven một repository nhiều module hay các build độc lập.
 
 ## Tài liệu
@@ -35,6 +35,9 @@ Các quyết định cần được nhóm thống nhất trước khi triển kh
 - [Giao thức APDU](docs/APDU_PROTOCOL.md)
 - [Định dạng hồ sơ trên thẻ](docs/CARD_PROFILE_FORMAT.md)
 - [Thiết kế cơ sở dữ liệu](docs/DATABASE_DESIGN.md)
+- [RSA Authentication TASK 06](docs/RSA_AUTHENTICATION.md)
+- [Migration database](database/README.md)
+- [Kiểm thử TASK 07](desktop-app/TEST_TASK07_DATABASE.md)
 - [Quy tắc cộng tác](AGENTS.md)
 - [Build và test applet](smartcard-applet/README.md)
 - [PC/SC smoke test](desktop-app/README.md)

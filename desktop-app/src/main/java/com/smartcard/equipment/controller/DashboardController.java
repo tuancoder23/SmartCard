@@ -5,10 +5,13 @@ import com.smartcard.equipment.card.ApduResponse;
 import com.smartcard.equipment.card.CardOperationException;
 import com.smartcard.equipment.card.CardService;
 import com.smartcard.equipment.database.StudentRegistry;
+import com.smartcard.equipment.database.CardKeyRepository;
 import com.smartcard.equipment.model.StudentPhoto;
 import com.smartcard.equipment.model.StudentProfile;
 import com.smartcard.equipment.service.StudentPhotoService;
 import com.smartcard.equipment.service.StudentProfileService;
+import com.smartcard.equipment.security.CardAuthenticationResult;
+import com.smartcard.equipment.security.RsaCardAuthenticationService;
 import java.io.ByteArrayInputStream;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -45,6 +48,9 @@ public final class DashboardController {
     private final StudentProfileService profileService = new StudentProfileService();
     private final StudentPhotoService photoService = new StudentPhotoService();
     private final StudentRegistry studentRegistry = new StudentRegistry();
+    private final CardKeyRepository cardKeyRepository = new CardKeyRepository();
+    private final RsaCardAuthenticationService cardAuthenticationService =
+            new RsaCardAuthenticationService(cardKeyRepository);
     private final ExecutorService cardExecutor = Executors.newSingleThreadExecutor(
             new DaemonThreadFactory());
 
@@ -57,6 +63,8 @@ public final class DashboardController {
     @FXML private Label connectedReaderLabel;
     @FXML private Label cardIdLabel;
     @FXML private Label profileStatusLabel;
+    @FXML private Label authenticationStatusLabel;
+    @FXML private Label keyFingerprintLabel;
     @FXML private Label pinRetriesLabel;
     @FXML private Label operationStatusLabel;
     @FXML private Pane cardActionsPane;
@@ -74,6 +82,7 @@ public final class DashboardController {
     @FXML private Label photoSizeLabel;
     @FXML private Button removePhotoButton;
     @FXML private TextArea operationLogArea;
+    @FXML private ManagementController managementController;
 
     private boolean busy;
     private StudentPhoto studentPhoto;
@@ -120,6 +129,7 @@ public final class DashboardController {
                 "Kết nối",
                 () -> cardService.connect(reader),
                 atr -> {
+                    resetAuthenticationPresentation();
                     setConnectedState(true);
                     connectedReaderLabel.setText(cardService.getConnectedReader());
                     setStatus("Đã kết nối và SELECT applet thành công.", "status-success");
@@ -154,6 +164,22 @@ public final class DashboardController {
                     cardIdLabel.setText(CardService.toHex(data));
                     setStatus("Đọc mã thẻ thành công.", "status-success");
                     appendLog("GET_CARD_ID thành công.");
+                });
+    }
+
+    @FXML
+    private void authenticateCard() {
+        resetAuthenticationPresentation();
+        execute(
+                "Xác minh RSA",
+                () -> cardAuthenticationService.authenticate(
+                        cardService,
+                        cardService.getConnectedReader()),
+                result -> {
+                    showAuthenticationSuccess(result);
+                    setStatus("Đã xác minh RSA và trust record của thẻ.",
+                            "status-success");
+                    appendLog("RSA challenge-response thành công; fingerprint đã ACTIVE.");
                 });
     }
 
@@ -303,7 +329,7 @@ public final class DashboardController {
                                 8,
                                 "Mã thẻ");
                         try (StudentRegistry.Registration registration =
-                                studentRegistry.reserve(profile.getStudentId(), cardId)) {
+                                studentRegistry.reserve(profile, cardId)) {
                             cardService.transmit(
                                     "WRITE_PROFILE", ApduCommands.writeProfile(payload))
                                     .requireSuccess("Ghi hồ sơ demo");
@@ -468,6 +494,9 @@ public final class DashboardController {
     public void shutdown() {
         cardService.close();
         cardExecutor.shutdownNow();
+        if (managementController != null) {
+            managementController.shutdown();
+        }
     }
 
     private <T> void execute(
@@ -566,6 +595,28 @@ public final class DashboardController {
         cardIdLabel.setText("—");
         profileStatusLabel.setText("Chưa kiểm tra");
         pinRetriesLabel.setText("—");
+        resetAuthenticationPresentation();
+    }
+
+    private void resetAuthenticationPresentation() {
+        authenticationStatusLabel.setText("Chưa xác minh");
+        keyFingerprintLabel.setText("—");
+    }
+
+    private void showAuthenticationSuccess(CardAuthenticationResult result) {
+        authenticationStatusLabel.setText("Đã xác minh");
+        keyFingerprintLabel.setText(groupFingerprint(result.getFingerprintHex()));
+    }
+
+    private static String groupFingerprint(String value) {
+        StringBuilder grouped = new StringBuilder(value.length() + 15);
+        for (int index = 0; index < value.length(); index += 4) {
+            if (index > 0) {
+                grouped.append(' ');
+            }
+            grouped.append(value, index, Math.min(index + 4, value.length()));
+        }
+        return grouped.toString();
     }
 
     private void setStatus(String message, String styleClass) {

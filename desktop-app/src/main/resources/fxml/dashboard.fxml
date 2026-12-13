@@ -34,7 +34,7 @@
             </padding>
             <Label text="SMART CARD" styleClass="brand-kicker"/>
             <Label text="Equipment&#10;Management" styleClass="brand-title"/>
-            <Label text="Desktop MVP" styleClass="brand-subtitle"/>
+            <Label text="Management System" styleClass="brand-subtitle"/>
 
             <Separator/>
 
@@ -51,6 +51,12 @@
                 <Label text="Hồ sơ" styleClass="metadata-label"/>
                 <Label fx:id="profileStatusLabel" text="Chưa kiểm tra" wrapText="true"
                        styleClass="metadata-value"/>
+                <Label text="RSA Authentication" styleClass="metadata-label"/>
+                <Label fx:id="authenticationStatusLabel" text="Chưa xác minh"
+                       wrapText="true" styleClass="metadata-value"/>
+                <Label text="Key fingerprint" styleClass="metadata-label"/>
+                <Label fx:id="keyFingerprintLabel" text="—" wrapText="true"
+                       styleClass="metadata-value, monospace"/>
             </VBox>
 
             <Region VBox.vgrow="ALWAYS"/>
@@ -104,6 +110,9 @@
                                         <Button text="Kiểm tra trạng thái hồ sơ"
                                                 onAction="#readProfileStatus"
                                                 styleClass="button, secondary-button"/>
+                                        <Button text="Xác minh RSA"
+                                                onAction="#authenticateCard"
+                                                styleClass="button, primary-button"/>
                                     </HBox>
                                 </VBox>
                             </content>
@@ -247,6 +256,10 @@
                                 <Insets top="18.0" right="18.0" bottom="18.0" left="18.0"/>
                             </padding>
                         </StackPane>
+                    </Tab>
+
+                    <Tab text="Quản lý MySQL">
+                        <fx:include fx:id="management" source="management.fxml"/>
                     </Tab>
                 </tabs>
             </TabPane>

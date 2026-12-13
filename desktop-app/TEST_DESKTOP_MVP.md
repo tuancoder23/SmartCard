@@ -93,7 +93,7 @@ Các test này không chứng minh kết nối PC/SC hoặc runtime Applet.
 
 - Compile toàn bộ desktop source bằng JDK 17/Maven: `PASS`.
 - Parse `pom.xml` và `dashboard.fxml` dưới dạng XML: `PASS`.
-- `mvn test`: `PASS` — 11 test, 0 failure, 0 error.
+- `mvn test`: `PASS` — Task 06 hiện có 24 test, 0 failure, 0 error.
 - Compile applet source với `api_classic.jar` Java Card 3.0.4: `PASS`
   (chỉ có cảnh báo JDK 17 về `-source/-target 7`).
 - Build/convert CAP và chạy GUI với JAVACOS: `NOT RUN` — cần instance simulator
