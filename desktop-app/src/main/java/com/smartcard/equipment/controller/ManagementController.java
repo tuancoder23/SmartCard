@@ -6,10 +6,24 @@ import com.smartcard.equipment.model.Loan;
 import com.smartcard.equipment.model.LoanItem;
 import com.smartcard.equipment.model.Student;
 import com.smartcard.equipment.model.UserAccount;
+import com.smartcard.equipment.model.SecurityAuditEntry;
 import com.smartcard.equipment.service.EquipmentManagementService;
 import com.smartcard.equipment.service.LoanService;
 import com.smartcard.equipment.service.StudentManagementService;
 import com.smartcard.equipment.service.UserManagementService;
+import com.smartcard.equipment.repository.EquipmentRepository;
+import com.smartcard.equipment.repository.LoanRepository;
+import com.smartcard.equipment.repository.SecurityAuditRepository;
+import com.smartcard.equipment.repository.StudentRepository;
+import com.smartcard.equipment.repository.UserRepository;
+import com.smartcard.equipment.security.AuthorizationService;
+import com.smartcard.equipment.security.BorrowAuthorizationContext;
+import com.smartcard.equipment.security.Permission;
+import com.smartcard.equipment.security.Role;
+import com.smartcard.equipment.security.SessionManager;
+import com.smartcard.equipment.service.PasswordHasher;
+import com.smartcard.equipment.service.SecurityAuditService;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -34,17 +48,25 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.Button;
+import javafx.scene.layout.GridPane;
 
 /** Database management tabs; all JDBC work runs off the JavaFX application thread. */
 public final class ManagementController {
 
     private static final DateTimeFormatter DATE_TIME =
             DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
-    private final StudentManagementService students = new StudentManagementService();
+    private StudentManagementService students;
     private final DatabaseHealthService databaseHealth = new DatabaseHealthService();
-    private final EquipmentManagementService equipment = new EquipmentManagementService();
-    private final UserManagementService users = new UserManagementService();
-    private final LoanService loans = new LoanService();
+    private EquipmentManagementService equipment;
+    private UserManagementService users;
+    private LoanService loans;
+    private SecurityAuditService securityAudit;
+    private SessionManager sessions;
+    private AuthorizationService authorization;
+    private BorrowAuthorizationContext borrowAuthorization;
     private final ExecutorService databaseExecutor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "smartcard-database-worker");
         thread.setDaemon(true);
@@ -52,6 +74,15 @@ public final class ManagementController {
     });
 
     @FXML private Label managementStatusLabel;
+    @FXML private TabPane managementTabs;
+    @FXML private Tab studentsTab;
+    @FXML private Tab equipmentTab;
+    @FXML private Tab loansTab;
+    @FXML private Tab usersTab;
+    @FXML private Tab auditTab;
+    @FXML private GridPane studentEditForm;
+    @FXML private GridPane equipmentEditForm;
+    @FXML private Button returnItemButton;
 
     @FXML private TableView<Student> studentTable;
     @FXML private TableColumn<Student, String> studentCodeColumn;
@@ -88,6 +119,7 @@ public final class ManagementController {
     @FXML private PasswordField userPasswordField;
     @FXML private ComboBox<String> userRoleBox;
     @FXML private ComboBox<String> userStatusBox;
+    @FXML private TextField studentLinkCodeField;
 
     @FXML private TableView<Loan> loanTable;
     @FXML private TableColumn<Loan, String> loanCodeColumn;
@@ -106,6 +138,13 @@ public final class ManagementController {
     @FXML private TextArea loanEquipmentCodesArea;
     @FXML private TextField loanNoteField;
     @FXML private TextField returnNoteField;
+    @FXML private TableView<SecurityAuditEntry> auditTable;
+    @FXML private TableColumn<SecurityAuditEntry, String> auditTimeColumn;
+    @FXML private TableColumn<SecurityAuditEntry, String> auditActorColumn;
+    @FXML private TableColumn<SecurityAuditEntry, String> auditEventColumn;
+    @FXML private TableColumn<SecurityAuditEntry, String> auditOutcomeColumn;
+    @FXML private TableColumn<SecurityAuditEntry, String> auditReasonColumn;
+    @FXML private TableColumn<SecurityAuditEntry, String> auditTargetColumn;
 
     @FXML
     private void initialize() {
@@ -127,7 +166,55 @@ public final class ManagementController {
                 .addListener((observable, oldValue, value) -> showUser(value));
         loanTable.getSelectionModel().selectedItemProperty()
                 .addListener((observable, oldValue, value) -> loadLoanItems(value));
+    }
+
+    public void configure(SessionManager sessions, AuthorizationService authorization) {
+        this.sessions = sessions;
+        this.authorization = authorization;
+        this.students = new StudentManagementService(new StudentRepository(), authorization);
+        this.equipment = new EquipmentManagementService(new EquipmentRepository(), authorization);
+        this.users = new UserManagementService(new UserRepository(), authorization,
+                new SecurityAuditRepository(), new PasswordHasher());
+        this.loans = new LoanService(new LoanRepository(), authorization, sessions, Clock.systemUTC());
+        this.securityAudit = new SecurityAuditService(new SecurityAuditRepository(), authorization);
+        var user = sessions.requireUser();
+        loanHandlerField.setText(user.username());
+        if (user.role() == Role.STUDENT) {
+            loanStudentCodeField.setText(user.studentCode());
+            loanStudentCodeField.setEditable(false);
+            studentEditForm.setDisable(true);
+            equipmentEditForm.setDisable(true);
+            returnItemButton.setVisible(false);
+            returnItemButton.setManaged(false);
+            managementTabs.getTabs().remove(usersTab);
+            managementTabs.getTabs().remove(auditTab);
+        } else if (user.role() == Role.STAFF) {
+            studentEditForm.setDisable(true);
+            managementTabs.getTabs().remove(usersTab);
+            managementTabs.getTabs().remove(auditTab);
+        }
         refreshAll();
+    }
+
+    public String requestedBorrowStudentCode() {
+        if (sessions != null && sessions.requireUser().role() == Role.STUDENT) {
+            return sessions.requireUser().studentCode();
+        }
+        return loanStudentCodeField.getText();
+    }
+
+    public void setBorrowAuthorization(BorrowAuthorizationContext context) {
+        invalidateBorrowAuthorization();
+        borrowAuthorization = context;
+        loanStudentCodeField.setText(context.studentCode());
+        setStatus("Smart Card đã xác thực; tạo phiếu trong tối đa 60 giây.", false);
+    }
+
+    public void invalidateBorrowAuthorization() {
+        if (borrowAuthorization != null) {
+            borrowAuthorization.invalidate();
+            borrowAuthorization = null;
+        }
     }
 
     private void configureTables() {
@@ -179,20 +266,39 @@ public final class ManagementController {
                 new SimpleStringProperty(value.getValue().equipmentName()));
         loanItemStatusColumn.setCellValueFactory(value ->
                 new SimpleStringProperty(value.getValue().status()));
+        auditTimeColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(format(value.getValue().occurredAt())));
+        auditActorColumn.setCellValueFactory(value -> new SimpleStringProperty(
+                orEmpty(value.getValue().actorUsername()).isEmpty()
+                        ? orEmpty(value.getValue().attemptedUsername())
+                        : value.getValue().actorUsername()));
+        auditEventColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().eventType()));
+        auditOutcomeColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(value.getValue().outcome()));
+        auditReasonColumn.setCellValueFactory(value ->
+                new SimpleStringProperty(orEmpty(value.getValue().reasonCode())));
+        auditTargetColumn.setCellValueFactory(value -> new SimpleStringProperty(
+                orEmpty(value.getValue().targetType()) + " " + orEmpty(value.getValue().targetId())));
     }
 
     @FXML
     private void refreshAll() {
+        if (sessions == null) return;
         execute(() -> {
-            databaseHealth.requireTask07Schema();
+            databaseHealth.requireTask08Schema();
+            var role = sessions.requireUser().role();
             return new Snapshot(
-                    students.findAll(), equipment.findAll(), users.findAll(), loans.findAll());
+                    students.findVisible(), equipment.findAll(),
+                    role == Role.ADMIN ? users.findAll() : List.of(), loans.findAll(),
+                    role == Role.ADMIN ? securityAudit.findRecent() : List.of());
         },
                 snapshot -> {
                     studentTable.getItems().setAll(snapshot.students());
                     equipmentTable.getItems().setAll(snapshot.equipment());
                     userTable.getItems().setAll(snapshot.users());
                     loanTable.getItems().setAll(snapshot.loans());
+                    auditTable.getItems().setAll(snapshot.audit());
                     setStatus("Đã tải dữ liệu quản lý từ MySQL.", false);
                 });
     }
@@ -322,7 +428,7 @@ public final class ManagementController {
     private void createUser() {
         char[] password = capturePassword();
         UserAccount value = userFromForm(null);
-        execute(() -> users.create(value, password), created -> {
+        execute(() -> users.create(value, password, studentLinkCodeField.getText()), created -> {
             userTable.getItems().add(created);
             clearUserForm();
             setStatus("Đã thêm người dùng " + created.username() + ".", false);
@@ -363,6 +469,19 @@ public final class ManagementController {
     }
 
     @FXML
+    private void linkSelectedStudent() {
+        UserAccount selected = requireSelected(userTable, "Chọn tài khoản STUDENT cần liên kết.");
+        if (selected == null) return;
+        execute(() -> {
+            users.linkStudent(selected.id(), studentLinkCodeField.getText());
+            return null;
+        }, ignored -> {
+            setStatus("Đã liên kết tài khoản với sinh viên và ghi audit.", false);
+            refreshAll();
+        });
+    }
+
+    @FXML
     private void clearUserForm() {
         userTable.getSelectionModel().clearSelection();
         usernameField.clear();
@@ -370,16 +489,21 @@ public final class ManagementController {
         userPasswordField.clear();
         userRoleBox.setValue("STAFF");
         userStatusBox.setValue("ACTIVE");
+        studentLinkCodeField.clear();
     }
 
     @FXML
     private void createLoan() {
+        BorrowAuthorizationContext evidence = borrowAuthorization;
+        if (evidence == null) {
+            setStatus("Phải cấp quyền mượn bằng RSA + PIN trước khi tạo phiếu.", true);
+            return;
+        }
         List<String> codes = Arrays.asList(loanEquipmentCodesArea.getText().split("[,;\\r\\n]+"));
         LocalDateTime dueAt = loanDueDatePicker.getValue() == null ? null
                 : LocalDateTime.of(loanDueDatePicker.getValue(), LocalTime.of(23, 59, 59));
-        execute(() -> loans.borrow(
-                loanStudentCodeField.getText(), loanHandlerField.getText(), dueAt,
-                codes, loanNoteField.getText()), code -> {
+        borrowAuthorization = null;
+        execute(() -> loans.borrow(evidence, dueAt, codes, loanNoteField.getText()), code -> {
                     loanEquipmentCodesArea.clear();
                     loanNoteField.clear();
                     setStatus("Đã tạo phiếu mượn " + code + ".", false);
@@ -437,9 +561,11 @@ public final class ManagementController {
     }
 
     private UserAccount userFromForm(Long id) {
+        UserAccount selected = userTable.getSelectionModel().getSelectedItem();
         return new UserAccount(
-                id, usernameField.getText(), displayNameField.getText(),
-                userRoleBox.getValue(), userStatusBox.getValue());
+                id, selected == null ? null : selected.studentId(), usernameField.getText(),
+                displayNameField.getText(), userRoleBox.getValue(), userStatusBox.getValue(),
+                selected == null ? null : selected.studentCode());
     }
 
     private void showStudent(Student value) {
@@ -473,6 +599,7 @@ public final class ManagementController {
         userPasswordField.clear();
         userRoleBox.setValue(value.role());
         userStatusBox.setValue(value.status());
+        studentLinkCodeField.setText(orEmpty(value.studentCode()));
     }
 
     private char[] capturePassword() {
@@ -523,6 +650,7 @@ public final class ManagementController {
     }
 
     public void shutdown() {
+        invalidateBorrowAuthorization();
         databaseExecutor.shutdownNow();
     }
 
@@ -538,6 +666,7 @@ public final class ManagementController {
             List<Student> students,
             List<Equipment> equipment,
             List<UserAccount> users,
-            List<Loan> loans) {
+            List<Loan> loans,
+            List<SecurityAuditEntry> audit) {
     }
 }

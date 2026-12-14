@@ -12,6 +12,11 @@ import com.smartcard.equipment.service.StudentPhotoService;
 import com.smartcard.equipment.service.StudentProfileService;
 import com.smartcard.equipment.security.CardAuthenticationResult;
 import com.smartcard.equipment.security.RsaCardAuthenticationService;
+import com.smartcard.equipment.security.AuthorizationService;
+import com.smartcard.equipment.security.BorrowAuthorizationContext;
+import com.smartcard.equipment.security.CardBorrowAuthorizationService;
+import com.smartcard.equipment.security.SessionManager;
+import com.smartcard.equipment.security.SessionService;
 import java.io.ByteArrayInputStream;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -81,12 +86,39 @@ public final class DashboardController {
     @FXML private Label photoPlaceholderLabel;
     @FXML private Label photoSizeLabel;
     @FXML private Button removePhotoButton;
+    @FXML private Button writeProfileButton;
     @FXML private TextArea operationLogArea;
     @FXML private ManagementController managementController;
+    @FXML private Label signedInUserLabel;
+    @FXML private Label signedInRoleLabel;
 
     private boolean busy;
     private StudentPhoto studentPhoto;
     private boolean photoModified;
+    private SessionManager sessions;
+    private AuthorizationService authorization;
+    private SessionService sessionService;
+    private CardBorrowAuthorizationService borrowAuthorizationService;
+    private Runnable logoutCallback;
+    private BorrowAuthorizationContext borrowAuthorization;
+
+    public void configure(SessionManager sessions, Runnable logoutCallback) {
+        this.sessions = sessions;
+        this.logoutCallback = logoutCallback;
+        AuthorizationService authorization = new AuthorizationService(sessions);
+        this.authorization = authorization;
+        this.sessionService = new SessionService(sessions);
+        this.borrowAuthorizationService = new CardBorrowAuthorizationService(
+                authorization, sessions, cardAuthenticationService);
+        var user = sessions.requireUser();
+        signedInUserLabel.setText(user.displayName() + " (" + user.username() + ")");
+        signedInRoleLabel.setText(user.role().name());
+        boolean canManageCards = authorization.has(
+                com.smartcard.equipment.security.Permission.MANAGE_CARDS);
+        writeProfileButton.setVisible(canManageCards);
+        writeProfileButton.setManaged(canManageCards);
+        managementController.configure(sessions, authorization);
+    }
 
     @FXML
     private void initialize() {
@@ -146,11 +178,43 @@ public final class DashboardController {
                     return null;
                 },
                 ignored -> {
+                    invalidateBorrowAuthorization();
                     resetCardPresentation();
                     setConnectedState(false);
                     setStatus("Đã ngắt kết nối Smart Card.", "status-info");
                     appendLog("Đã ngắt kết nối.");
                 });
+    }
+
+    @FXML
+    private void authorizeBorrowing() {
+        if (borrowAuthorizationService == null) {
+            setStatus("Phiên đăng nhập chưa sẵn sàng.", "status-error");
+            return;
+        }
+        char[] pin = capturePin(verifyPinField);
+        String studentCode = managementController.requestedBorrowStudentCode();
+        invalidateBorrowAuthorization();
+        execute("Xác thực mượn bằng RSA + PIN",
+                () -> borrowAuthorizationService.authorize(cardService,
+                        cardService.getConnectedReader(), studentCode, pin),
+                context -> {
+                    borrowAuthorization = context;
+                    managementController.setBorrowAuthorization(context);
+                    setStatus("Đã cấp bằng chứng mượn dùng một lần, hiệu lực tối đa 60 giây.",
+                            "status-success");
+                    appendLog("RSA + PIN + liên kết thẻ thành công cho " + context.studentCode() + ".");
+                });
+    }
+
+    @FXML
+    private void logout() {
+        invalidateBorrowAuthorization();
+        execute("Đăng xuất", () -> {
+            cardService.disconnect();
+            sessionService.logout();
+            return null;
+        }, ignored -> logoutCallback.run());
     }
 
     @FXML
@@ -320,6 +384,8 @@ public final class DashboardController {
         execute(
                 "Ghi hồ sơ demo",
                 () -> {
+                    authorization.require(
+                            com.smartcard.equipment.security.Permission.MANAGE_CARDS);
                     byte[] cardId = null;
                     try {
                         cardId = requireDataLength(
@@ -492,6 +558,7 @@ public final class DashboardController {
     }
 
     public void shutdown() {
+        invalidateBorrowAuthorization();
         cardService.close();
         cardExecutor.shutdownNow();
         if (managementController != null) {
@@ -538,10 +605,14 @@ public final class DashboardController {
 
         if (failure instanceof CardOperationException
                 && ((CardOperationException) failure).isTransportFailure()) {
+            invalidateBorrowAuthorization();
             resetCardPresentation();
             setConnectedState(false);
         } else if (!cardService.isConnected()) {
             setConnectedState(false);
+        }
+        if (sessions != null && sessions.currentUser().isEmpty() && logoutCallback != null) {
+            logoutCallback.run();
         }
     }
 
@@ -601,6 +672,14 @@ public final class DashboardController {
     private void resetAuthenticationPresentation() {
         authenticationStatusLabel.setText("Chưa xác minh");
         keyFingerprintLabel.setText("—");
+    }
+
+    private void invalidateBorrowAuthorization() {
+        if (borrowAuthorization != null) {
+            borrowAuthorization.invalidate();
+            borrowAuthorization = null;
+        }
+        if (managementController != null) managementController.invalidateBorrowAuthorization();
     }
 
     private void showAuthenticationSuccess(CardAuthenticationResult result) {

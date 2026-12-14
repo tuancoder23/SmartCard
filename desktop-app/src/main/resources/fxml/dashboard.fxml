@@ -60,6 +60,13 @@
             </VBox>
 
             <Region VBox.vgrow="ALWAYS"/>
+            <VBox spacing="4" styleClass="sidebar-card">
+                <Label text="NGƯỜI DÙNG" styleClass="sidebar-caption"/>
+                <Label fx:id="signedInUserLabel" text="—" wrapText="true" styleClass="metadata-value"/>
+                <Label fx:id="signedInRoleLabel" text="—" styleClass="connection-pill, connection-online"/>
+                <Button text="Đăng xuất" onAction="#logout" maxWidth="Infinity"
+                        styleClass="button, danger-button"/>
+            </VBox>
         </VBox>
     </left>
 
@@ -132,6 +139,9 @@
                                                            promptText="6 chữ số" prefWidth="240.0"/>
                                             <Button text="Xác thực PIN" onAction="#verifyPin"
                                                     styleClass="button, primary-button"/>
+                                            <Button text="Cấp quyền mượn (RSA + PIN)"
+                                                    onAction="#authorizeBorrowing"
+                                                    styleClass="button, warning-button"/>
                                             <Button text="Kiểm tra số lần thử"
                                                     onAction="#readPinRetries"
                                                     styleClass="button, secondary-button"/>
@@ -238,7 +248,7 @@
                                     <HBox spacing="12.0">
                                         <Button text="Đọc hồ sơ" onAction="#readProfile"
                                                 styleClass="button, primary-button"/>
-                                        <Button text="Ghi / cập nhật hồ sơ demo"
+                                        <Button fx:id="writeProfileButton" text="Ghi / cập nhật hồ sơ demo"
                                                 onAction="#writeProfile"
                                                 styleClass="button, warning-button"/>
                                     </HBox>

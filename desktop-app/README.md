@@ -69,7 +69,25 @@ mvn javafx:run
 Trước lần chạy Task 07 đầu tiên trên database Task 06, sao lưu schema và chạy
 Flyway theo [`../database/README.md`](../database/README.md). JavaFX có thêm tab
 **Quản lý MySQL** cho CRUD sinh viên, thiết bị, người dùng và phiếu mượn nhiều
-thiết bị. Mật khẩu người dùng được băm PBKDF2; form không hiển thị hash.
+thiết bị. Task 08 mở Login trước Dashboard, dùng Argon2id, giữ khả năng xác minh
+PBKDF2 cũ rồi tự nâng cấp hash, và áp dụng RBAC tại service layer.
+
+Sau khi migrate schema đến version 6, tạo Admin đầu tiên trong terminal tương tác:
+
+```powershell
+mvn compile
+mvn org.codehaus.mojo:exec-maven-plugin:3.5.0:java `
+  "-Dexec.mainClass=com.smartcard.equipment.security.AdminBootstrapTool"
+```
+
+CLI từ chối chạy nếu database đã có bất kỳ ADMIN nào. Tạo tài khoản STUDENT trong
+tab **Người dùng** phải nhập mã sinh viên tồn tại. Với tài khoản STUDENT cũ chưa
+liên kết, mật khẩu vẫn được xác minh/nâng cấp nhưng Login không tạo session; ADMIN
+dùng nút **Liên kết STUDENT đã chọn** để hoàn tất liên kết.
+
+Luồng mượn Task 08: nhập/chọn sinh viên (STUDENT bị khóa về chính mình), kết nối
+thẻ, nhập PIN ở tab PIN, bấm **Cấp quyền mượn (RSA + PIN)**, rồi tạo phiếu trong
+60 giây. Bằng chứng chỉ dùng một lần và mất hiệu lực khi logout/ngắt thẻ.
 
 MySQL integration test dùng database riêng `smartcard_test`:
 
@@ -78,6 +96,7 @@ mvn -Pmysql-it verify
 ```
 
 Chi tiết kiểm thử nằm trong [`TEST_TASK07_DATABASE.md`](TEST_TASK07_DATABASE.md).
+Checklist Task 08 nằm trong [`TEST_TASK08_SECURITY.md`](TEST_TASK08_SECURITY.md).
 
 Maven cần truy cập Maven Central trong lần build đầu để tải JavaFX và JUnit.
 

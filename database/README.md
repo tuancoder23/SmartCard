@@ -13,14 +13,15 @@ $env:SMARTCARD_MIGRATION_DB_PASSWORD = "<migration-password>"
 mvn flyway:migrate
 ```
 
-Flyway tự baseline database Task 06 ở version 2 rồi chạy V003/V004. V004 bảo toàn
+Flyway tự baseline database Task 06 ở version 2 rồi chạy V003–V006. V004 bảo toàn
 RSA key/audit, đổi `card_rsa_keys` thành `trusted_card_keys`, chuyển registry sang
-`students`/`cards`, sau đó xóa bảng registry cũ.
+`students`/`cards`, sau đó xóa bảng registry cũ. V005 thêm liên kết nullable
+`users.student_id`; V006 tạo `security_audit` cho Task 08.
 
 ## Database sạch
 
 Tạo schema rỗng `smartcard`, cấp quyền cho migration account rồi chạy cùng lệnh.
-Flyway sẽ chạy V001 đến V004 và tạo `flyway_schema_history`.
+Flyway sẽ chạy V001 đến V006 và tạo `flyway_schema_history`.
 
 Không dùng `flyway:clean` với database thật. Maven đã đặt `cleanDisabled=true`.
 

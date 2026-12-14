@@ -105,7 +105,7 @@ public final class RsaCardAuthenticationService {
             }
             trustStore.recordAuthentication(
                     identity, trusted.getId(), "SUCCESS", null, readerName);
-            return new CardAuthenticationResult(identity.getFingerprintHex());
+            return new CardAuthenticationResult(identity.getFingerprintHex(), identity.getCardId());
         } catch (GeneralSecurityException exception) {
             reject(identity, trusted.getId(), "VERIFIER_ERROR", readerName,
                     "Không thể xác minh chữ ký RSA trên Desktop.");

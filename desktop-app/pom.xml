@@ -14,9 +14,15 @@
         <javafx.version>21.0.5</javafx.version>
         <junit.version>5.11.3</junit.version>
         <flyway.version>11.17.2</flyway.version>
+        <bouncycastle.version>1.79</bouncycastle.version>
     </properties>
 
     <dependencies>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>${bouncycastle.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>

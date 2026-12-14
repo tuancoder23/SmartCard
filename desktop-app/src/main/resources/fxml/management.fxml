@@ -11,12 +11,12 @@
     <padding><Insets top="16" right="16" bottom="16" left="16"/></padding>
     <Label fx:id="managementStatusLabel" text="Đang tải dữ liệu MySQL…"
            wrapText="true" styleClass="operation-status, status-info"/>
-    <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS" styleClass="management-tabs">
+    <TabPane fx:id="managementTabs" tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS" styleClass="management-tabs">
         <tabs>
-            <Tab text="Sinh viên">
+            <Tab fx:id="studentsTab" text="Sinh viên">
                 <BorderPane>
                     <top>
-                        <GridPane hgap="10" vgap="8" styleClass="management-form">
+                        <GridPane fx:id="studentEditForm" hgap="10" vgap="8" styleClass="management-form">
                             <columnConstraints>
                                 <ColumnConstraints minWidth="95"/><ColumnConstraints hgrow="ALWAYS"/>
                                 <ColumnConstraints minWidth="75"/><ColumnConstraints hgrow="ALWAYS"/>
@@ -71,10 +71,10 @@
                 </BorderPane>
             </Tab>
 
-            <Tab text="Thiết bị">
+            <Tab fx:id="equipmentTab" text="Thiết bị">
                 <BorderPane>
                     <top>
-                        <GridPane hgap="10" vgap="8" styleClass="management-form">
+                        <GridPane fx:id="equipmentEditForm" hgap="10" vgap="8" styleClass="management-form">
                             <columnConstraints>
                                 <ColumnConstraints minWidth="95"/><ColumnConstraints hgrow="ALWAYS"/>
                                 <ColumnConstraints minWidth="75"/><ColumnConstraints hgrow="ALWAYS"/>
@@ -129,7 +129,7 @@
                 </BorderPane>
             </Tab>
 
-            <Tab text="Mượn / trả">
+            <Tab fx:id="loansTab" text="Mượn / trả">
                 <VBox spacing="10">
                     <GridPane hgap="10" vgap="8" styleClass="management-form">
                         <columnConstraints>
@@ -140,7 +140,7 @@
                         <TextField fx:id="loanStudentCodeField" GridPane.columnIndex="1"/>
                         <Label text="Người xử lý" styleClass="field-label" GridPane.columnIndex="2"/>
                         <TextField fx:id="loanHandlerField" promptText="username"
-                                   GridPane.columnIndex="3"/>
+                                   editable="false" GridPane.columnIndex="3"/>
                         <Label text="Hạn trả" styleClass="field-label" GridPane.rowIndex="1"/>
                         <DatePicker fx:id="loanDueDatePicker" GridPane.columnIndex="1"
                                     GridPane.rowIndex="1"/>
@@ -184,7 +184,7 @@
                                 <HBox spacing="8" alignment="CENTER_LEFT">
                                     <TextField fx:id="returnNoteField" promptText="Ghi chú khi trả"
                                                HBox.hgrow="ALWAYS"/>
-                                    <Button text="Trả thiết bị đã chọn"
+                                    <Button fx:id="returnItemButton" text="Trả thiết bị đã chọn"
                                             onAction="#returnSelectedItem"
                                             styleClass="button, warning-button"/>
                                 </HBox>
@@ -194,7 +194,7 @@
                 </VBox>
             </Tab>
 
-            <Tab text="Người dùng">
+            <Tab fx:id="usersTab" text="Người dùng">
                 <BorderPane>
                     <top>
                         <GridPane hgap="10" vgap="8" styleClass="management-form">
@@ -227,6 +227,12 @@
                                 <Button text="Làm trống" onAction="#clearUserForm"
                                         styleClass="button, secondary-button"/>
                             </HBox>
+                            <Label text="Liên kết sinh viên" styleClass="field-label" GridPane.rowIndex="3"/>
+                            <TextField fx:id="studentLinkCodeField" promptText="SV12345"
+                                       GridPane.columnIndex="1" GridPane.rowIndex="3"/>
+                            <Button text="Liên kết STUDENT đã chọn" onAction="#linkSelectedStudent"
+                                    GridPane.columnIndex="2" GridPane.columnSpan="2" GridPane.rowIndex="3"
+                                    styleClass="button, warning-button"/>
                         </GridPane>
                     </top>
                     <center>
@@ -241,6 +247,18 @@
                         </TableView>
                     </center>
                 </BorderPane>
+            </Tab>
+            <Tab fx:id="auditTab" text="Security Audit">
+                <TableView fx:id="auditTable">
+                    <columns>
+                        <TableColumn fx:id="auditTimeColumn" text="Thời điểm" prefWidth="145"/>
+                        <TableColumn fx:id="auditActorColumn" text="Actor/Username" prefWidth="150"/>
+                        <TableColumn fx:id="auditEventColumn" text="Sự kiện" prefWidth="180"/>
+                        <TableColumn fx:id="auditOutcomeColumn" text="Kết quả" prefWidth="100"/>
+                        <TableColumn fx:id="auditReasonColumn" text="Lý do" prefWidth="190"/>
+                        <TableColumn fx:id="auditTargetColumn" text="Đối tượng" prefWidth="180"/>
+                    </columns>
+                </TableView>
             </Tab>
         </tabs>
     </TabPane>

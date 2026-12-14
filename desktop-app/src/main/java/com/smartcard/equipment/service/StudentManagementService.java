@@ -6,39 +6,61 @@ import com.smartcard.equipment.repository.StudentRepository;
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
+import com.smartcard.equipment.security.AuthorizationService;
+import com.smartcard.equipment.security.Permission;
+import com.smartcard.equipment.security.Role;
 
 /** Validation and CRUD use cases for students. */
 public final class StudentManagementService {
 
     private final StudentRepository repository;
+    private final AuthorizationService authorization;
 
     public StudentManagementService() {
-        this(new StudentRepository());
+        this(new StudentRepository(), null);
     }
 
     public StudentManagementService(StudentRepository repository) {
+        this(repository, null);
+    }
+
+    public StudentManagementService(StudentRepository repository, AuthorizationService authorization) {
         this.repository = repository;
+        this.authorization = authorization;
     }
 
     public List<Student> findAll() throws DatabaseAccessException {
+        require(Permission.VIEW_STUDENTS);
         return repository.findAll();
     }
 
     public List<Student> search(String keyword) throws DatabaseAccessException {
+        require(Permission.VIEW_STUDENTS);
         return repository.search(keyword);
     }
 
+    public List<Student> findVisible() throws DatabaseAccessException {
+        if (authorization == null) return repository.findAll();
+        var user = authorization.require(authorization.has(Permission.VIEW_STUDENTS)
+                ? Permission.VIEW_STUDENTS : Permission.VIEW_OWN_PROFILE);
+        return user.role() == Role.STUDENT
+                ? List.of(repository.findById(user.studentId())) : repository.findAll();
+    }
+
     public Student create(Student student) throws DatabaseAccessException {
+        require(Permission.MANAGE_STUDENTS);
         validate(student);
         return repository.create(normalize(student));
     }
 
     public void update(Student student) throws DatabaseAccessException {
+        require(Permission.MANAGE_STUDENTS);
         validate(student);
         repository.update(normalize(student));
     }
 
     public void delete(long id) throws DatabaseAccessException {
+        require(Permission.MANAGE_STUDENTS);
         repository.delete(id);
     }
 
@@ -73,5 +95,9 @@ public final class StudentManagementService {
 
     private static boolean blank(String value) {
         return value == null || value.trim().isEmpty();
+    }
+
+    private void require(Permission permission) throws DatabaseAccessException {
+        if (authorization != null) authorization.require(permission);
     }
 }

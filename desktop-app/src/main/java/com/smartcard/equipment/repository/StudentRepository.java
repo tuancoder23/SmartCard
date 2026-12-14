@@ -66,6 +66,21 @@ public final class StudentRepository {
         }
     }
 
+    public Student findById(long id) throws DatabaseAccessException {
+        String sql = "SELECT id, student_code, full_name, birth_date, class_name, status "
+                + "FROM students WHERE id = ?";
+        try (Connection connection = connections.open();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, id);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) throw new DatabaseAccessException("Không tìm thấy hồ sơ sinh viên.");
+                return read(result);
+            }
+        } catch (SQLException exception) {
+            throw failure("Không thể đọc hồ sơ sinh viên.", exception);
+        }
+    }
+
     public Student create(Student student) throws DatabaseAccessException {
         String sql = "INSERT INTO students "
                 + "(student_code, full_name, birth_date, class_name, status) "

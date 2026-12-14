@@ -6,6 +6,9 @@ import com.smartcard.equipment.repository.EquipmentRepository;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import com.smartcard.equipment.security.AuthorizationService;
+import com.smartcard.equipment.security.Permission;
+import com.smartcard.equipment.security.Role;
 
 /** Validation and CRUD use cases for equipment inventory. */
 public final class EquipmentManagementService {
@@ -13,36 +16,54 @@ public final class EquipmentManagementService {
     private static final Set<String> EDITABLE_STATUSES =
             Set.of("AVAILABLE", "MAINTENANCE", "RETIRED");
     private final EquipmentRepository repository;
+    private final AuthorizationService authorization;
 
     public EquipmentManagementService() {
-        this(new EquipmentRepository());
+        this(new EquipmentRepository(), null);
     }
 
     public EquipmentManagementService(EquipmentRepository repository) {
+        this(repository, null);
+    }
+
+    public EquipmentManagementService(EquipmentRepository repository,
+            AuthorizationService authorization) {
         this.repository = repository;
+        this.authorization = authorization;
     }
 
     public List<Equipment> findAll() throws DatabaseAccessException {
-        return repository.findAll();
+        var user = require(Permission.VIEW_EQUIPMENT);
+        List<Equipment> values = repository.findAll();
+        return user != null && user.role() == Role.STUDENT
+                ? values.stream().filter(value -> "AVAILABLE".equals(value.status())).toList()
+                : values;
     }
 
     public List<Equipment> search(String keyword) throws DatabaseAccessException {
-        return repository.search(keyword);
+        var user = require(Permission.VIEW_EQUIPMENT);
+        List<Equipment> values = repository.search(keyword);
+        return user != null && user.role() == Role.STUDENT
+                ? values.stream().filter(value -> "AVAILABLE".equals(value.status())).toList()
+                : values;
     }
 
     public Equipment create(Equipment equipment) throws DatabaseAccessException {
+        require(Permission.MANAGE_EQUIPMENT);
         Equipment normalized = normalize(equipment);
         validate(normalized);
         return repository.create(normalized);
     }
 
     public void update(Equipment equipment) throws DatabaseAccessException {
+        require(Permission.MANAGE_EQUIPMENT);
         Equipment normalized = normalize(equipment);
         validate(normalized);
         repository.update(normalized);
     }
 
     public void delete(long id) throws DatabaseAccessException {
+        require(Permission.MANAGE_EQUIPMENT);
         repository.delete(id);
     }
 
@@ -87,5 +108,10 @@ public final class EquipmentManagementService {
 
     private static boolean blank(String value) {
         return value == null || value.isEmpty();
+    }
+
+    private com.smartcard.equipment.security.AuthenticatedUser require(Permission permission)
+            throws DatabaseAccessException {
+        return authorization == null ? null : authorization.require(permission);
     }
 }

@@ -20,7 +20,7 @@ docs/              Tài liệu kiến trúc, giao thức và dữ liệu
 
 ## Trạng thái hiện tại
 
-TASK 05 JavaFX Desktop MVP đã được chủ dự án xác nhận kiểm thử hoàn tất. TASK 06 triển khai RSA-2048 challenge-response: Applet sinh RSA CRT key pair và Card ID persistent khi install, Desktop đối chiếu fingerprint SPKI với MySQL rồi verify chữ ký SHA-256 with RSA PKCS#1 v1.5. Task 07 bổ sung Flyway, CRUD sinh viên/thiết bị/người dùng và phiếu mượn nhiều thiết bị có transaction/rollback. Login/RBAC thực thi quyền vẫn chưa nằm trong phạm vi Task 07.
+TASK 05 JavaFX Desktop MVP đã được chủ dự án xác nhận kiểm thử hoàn tất. TASK 06 triển khai RSA-2048 challenge-response. Task 07 bổ sung Flyway, CRUD và phiếu mượn nhiều thiết bị có transaction/rollback. Task 08 bổ sung Login, Argon2id/PBKDF2 migration, session in-memory, RBAC ADMIN/STAFF/STUDENT, Dashboard theo role, liên kết tài khoản sinh viên, security audit và bằng chứng RSA + PIN dùng một lần cho nghiệp vụ mượn.
 
 Các quyết định cần được nhóm thống nhất trước khi triển khai:
 
@@ -38,6 +38,8 @@ Các quyết định cần được nhóm thống nhất trước khi triển kh
 - [RSA Authentication TASK 06](docs/RSA_AUTHENTICATION.md)
 - [Migration database](database/README.md)
 - [Kiểm thử TASK 07](desktop-app/TEST_TASK07_DATABASE.md)
+- [Authentication/RBAC TASK 08](docs/TASK08_AUTHORIZATION.md)
+- [Kiểm thử TASK 08](desktop-app/TEST_TASK08_SECURITY.md)
 - [Quy tắc cộng tác](AGENTS.md)
 - [Build và test applet](smartcard-applet/README.md)
 - [PC/SC smoke test](desktop-app/README.md)

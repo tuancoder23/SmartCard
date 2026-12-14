@@ -1,0 +1,19 @@
+package com.smartcard.equipment.security;
+
+public enum Permission {
+    MANAGE_STUDENTS,
+    VIEW_STUDENTS,
+    VIEW_OWN_PROFILE,
+    MANAGE_USERS,
+    LINK_STUDENT_ACCOUNT,
+    MANAGE_CARDS,
+    MANAGE_EQUIPMENT,
+    VIEW_EQUIPMENT,
+    BORROW_FOR_STUDENT,
+    BORROW_FOR_SELF,
+    RETURN_EQUIPMENT,
+    VIEW_ALL_LOANS,
+    VIEW_OWN_LOANS,
+    VIEW_AUDIT
+}
+

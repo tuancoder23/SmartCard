@@ -35,4 +35,19 @@ public final class DatabaseHealthService {
                     exception);
         }
     }
+
+    public void requireTask08Schema() throws DatabaseAccessException {
+        String sql = "SELECT COALESCE(MAX(CAST(version AS UNSIGNED)), 0) "
+                + "FROM flyway_schema_history WHERE success = 1";
+        try (Connection connection = connections.open();
+                PreparedStatement statement = connection.prepareStatement(sql);
+                ResultSet result = statement.executeQuery()) {
+            result.next();
+            if (result.getInt(1) < 6) throw new DatabaseAccessException(
+                    "Schema MySQL chưa ở version 6; hãy chạy mvn flyway:migrate.");
+        } catch (SQLException exception) {
+            throw new DatabaseAccessException(
+                    "Chưa tìm thấy Flyway schema Task 08; hãy chạy mvn flyway:migrate.", exception);
+        }
+    }
 }

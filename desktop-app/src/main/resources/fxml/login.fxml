@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<StackPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="com.smartcard.equipment.controller.LoginController"
+           styleClass="app-root">
+    <VBox maxWidth="430" spacing="16" styleClass="form-card">
+        <padding><Insets top="32" right="32" bottom="32" left="32"/></padding>
+        <Label text="SMART CARD" styleClass="brand-kicker"/>
+        <Label text="Đăng nhập hệ thống" styleClass="page-title"/>
+        <Label text="Tài khoản ứng dụng và xác thực Smart Card là hai bước độc lập."
+               wrapText="true" styleClass="page-subtitle"/>
+        <Label text="Username" styleClass="field-label"/>
+        <TextField fx:id="usernameField" promptText="username" onAction="#login"/>
+        <Label text="Mật khẩu" styleClass="field-label"/>
+        <PasswordField fx:id="passwordField" promptText="8–128 ký tự" onAction="#login"/>
+        <Label fx:id="statusLabel" text="Nhập thông tin đăng nhập."
+               wrapText="true" styleClass="operation-status, status-info"/>
+        <HBox alignment="CENTER_RIGHT" spacing="10">
+            <ProgressIndicator fx:id="progress" visible="false" prefWidth="26" prefHeight="26"/>
+            <Button fx:id="loginButton" text="Đăng nhập" onAction="#login"
+                    styleClass="button, primary-button"/>
+        </HBox>
+    </VBox>
+</StackPane>
+
