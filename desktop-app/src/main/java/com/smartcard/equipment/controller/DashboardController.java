@@ -10,6 +10,10 @@ import com.smartcard.equipment.model.StudentPhoto;
 import com.smartcard.equipment.model.StudentProfile;
 import com.smartcard.equipment.service.StudentPhotoService;
 import com.smartcard.equipment.service.StudentProfileService;
+import com.smartcard.equipment.service.FirstPinChangeService;
+import com.smartcard.equipment.service.CardLifecycleService;
+import com.smartcard.equipment.repository.CardLifecycleRepository;
+import com.smartcard.equipment.repository.SecurityAuditRepository;
 import com.smartcard.equipment.security.CardAuthenticationResult;
 import com.smartcard.equipment.security.RsaCardAuthenticationService;
 import com.smartcard.equipment.security.AuthorizationService;
@@ -17,6 +21,7 @@ import com.smartcard.equipment.security.BorrowAuthorizationContext;
 import com.smartcard.equipment.security.CardBorrowAuthorizationService;
 import com.smartcard.equipment.security.SessionManager;
 import com.smartcard.equipment.security.SessionService;
+import com.smartcard.equipment.security.Role;
 import java.io.ByteArrayInputStream;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -38,6 +43,8 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.Pane;
@@ -78,6 +85,10 @@ public final class DashboardController {
     @FXML private PasswordField verifyPinField;
     @FXML private PasswordField oldPinField;
     @FXML private PasswordField newPinField;
+    @FXML private PasswordField confirmPinField;
+    @FXML private Label pinPolicyLabel;
+    @FXML private TabPane mainTabs;
+    @FXML private Tab pinTab;
     @FXML private TextField studentIdField;
     @FXML private TextField fullNameField;
     @FXML private DatePicker birthDatePicker;
@@ -99,6 +110,7 @@ public final class DashboardController {
     private AuthorizationService authorization;
     private SessionService sessionService;
     private CardBorrowAuthorizationService borrowAuthorizationService;
+    private FirstPinChangeService firstPinChangeService;
     private Runnable logoutCallback;
     private BorrowAuthorizationContext borrowAuthorization;
 
@@ -110,6 +122,8 @@ public final class DashboardController {
         this.sessionService = new SessionService(sessions);
         this.borrowAuthorizationService = new CardBorrowAuthorizationService(
                 authorization, sessions, cardAuthenticationService);
+        this.firstPinChangeService = new FirstPinChangeService(
+                new CardLifecycleRepository(), new SecurityAuditRepository(), authorization);
         var user = sessions.requireUser();
         signedInUserLabel.setText(user.displayName() + " (" + user.username() + ")");
         signedInRoleLabel.setText(user.role().name());
@@ -117,7 +131,10 @@ public final class DashboardController {
                 com.smartcard.equipment.security.Permission.MANAGE_CARDS);
         writeProfileButton.setVisible(canManageCards);
         writeProfileButton.setManaged(canManageCards);
-        managementController.configure(sessions, authorization);
+        CardLifecycleService lifecycle = new CardLifecycleService(
+                new CardLifecycleRepository(), new SecurityAuditRepository(),
+                authorization, cardAuthenticationService);
+        managementController.configure(sessions, authorization, lifecycle, cardService);
     }
 
     @FXML
@@ -166,6 +183,7 @@ public final class DashboardController {
                     connectedReaderLabel.setText(cardService.getConnectedReader());
                     setStatus("Đã kết nối và SELECT applet thành công.", "status-success");
                     appendLog("Kết nối thành công; ATR=" + atr + ".");
+                    checkFirstPinRequirement();
                 });
     }
 
@@ -276,6 +294,9 @@ public final class DashboardController {
                 "Xác thực PIN",
                 () -> {
                     try {
+                        if (sessions.requireUser().role() == Role.STUDENT) {
+                            firstPinChangeService.requireReady(cardService);
+                        }
                         return cardService.transmit(
                                 "VERIFY_PIN", ApduCommands.verifyPin(pin))
                                 .requireSuccess("Xác thực PIN");
@@ -309,21 +330,61 @@ public final class DashboardController {
     private void changePin() {
         char[] oldPin = capturePin(oldPinField);
         char[] newPin = capturePin(newPinField);
+        char[] confirmation = capturePin(confirmPinField);
         execute(
                 "Đổi PIN",
                 () -> {
                     try {
+                        if (sessions.requireUser().role() == Role.STUDENT
+                                && firstPinChangeService.isRequired(cardService)) {
+                            firstPinChangeService.change(cardService, oldPin, newPin, confirmation);
+                            return new byte[0];
+                        }
+                        if (!Arrays.equals(newPin, confirmation)) {
+                            throw new IllegalArgumentException("Xác nhận PIN mới không khớp.");
+                        }
                         return cardService.transmit(
                                 "CHANGE_PIN", ApduCommands.changePin(oldPin, newPin))
                                 .requireSuccess("Đổi PIN");
                     } finally {
                         Arrays.fill(oldPin, '\0');
                         Arrays.fill(newPin, '\0');
+                        Arrays.fill(confirmation, '\0');
                     }
                 },
                 response -> {
                     setStatus("Đổi PIN thành công.", "status-success");
                     appendLog("CHANGE_PIN thành công.");
+                    pinPolicyLabel.setText("PIN đã được đổi; các chức năng yêu cầu PIN đã mở.");
+                });
+    }
+
+    @FXML
+    private void reconcilePinChange() {
+        char[] currentPin = capturePin(newPinField);
+        execute("Đối soát PIN", () -> {
+            firstPinChangeService.reconcile(cardService, currentPin);
+            return null;
+        }, ignored -> {
+            pinPolicyLabel.setText("Đã đối soát PIN với MySQL.");
+            setStatus("Đối soát PIN thành công.", "status-success");
+        });
+    }
+
+    private void checkFirstPinRequirement() {
+        if (sessions == null || sessions.requireUser().role() != Role.STUDENT) {
+            pinPolicyLabel.setText("Tài khoản quản trị không thuộc chính sách đổi PIN lần đầu.");
+            return;
+        }
+        execute("Kiểm tra chính sách PIN", () -> firstPinChangeService.isRequired(cardService),
+                required -> {
+                    if (required) {
+                        pinPolicyLabel.setText(
+                                "Bắt buộc đổi PIN lần đầu. Các chức năng yêu cầu PIN đang bị khóa.");
+                        mainTabs.getSelectionModel().select(pinTab);
+                    } else {
+                        pinPolicyLabel.setText("PIN đã được cá nhân hóa.");
+                    }
                 });
     }
 
@@ -332,6 +393,9 @@ public final class DashboardController {
         execute(
                 "Đọc hồ sơ",
                 () -> {
+                    if (sessions.requireUser().role() == Role.STUDENT) {
+                        firstPinChangeService.requireReady(cardService);
+                    }
                     StudentPhoto photo = readPhotoFromCard();
                     ApduResponse response = cardService.transmit(
                             "READ_PROFILE", ApduCommands.readProfile())

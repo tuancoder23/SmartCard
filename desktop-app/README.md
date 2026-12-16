@@ -72,7 +72,7 @@ Flyway theo [`../database/README.md`](../database/README.md). JavaFX có thêm t
 thiết bị. Task 08 mở Login trước Dashboard, dùng Argon2id, giữ khả năng xác minh
 PBKDF2 cũ rồi tự nâng cấp hash, và áp dụng RBAC tại service layer.
 
-Sau khi migrate schema đến version 6, tạo Admin đầu tiên trong terminal tương tác:
+Sau khi migrate schema đến version 7, tạo Admin đầu tiên trong terminal tương tác:
 
 ```powershell
 mvn compile

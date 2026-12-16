@@ -102,7 +102,7 @@
             <Label fx:id="operationStatusLabel" text="Sẵn sàng"
                    wrapText="true" styleClass="operation-status, status-info"/>
 
-            <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS" styleClass="main-tabs">
+            <TabPane fx:id="mainTabs" tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS" styleClass="main-tabs">
                 <tabs>
                     <Tab text="Smart Card">
                         <ScrollPane fitToWidth="true" styleClass="tab-scroll">
@@ -126,10 +126,13 @@
                         </ScrollPane>
                     </Tab>
 
-                    <Tab text="PIN">
+                    <Tab fx:id="pinTab" text="PIN">
                         <ScrollPane fitToWidth="true" styleClass="tab-scroll">
                             <content>
                                 <VBox fx:id="pinActionsPane" spacing="22.0" styleClass="tab-content">
+                                    <Label fx:id="pinPolicyLabel"
+                                           text="Kết nối thẻ để kiểm tra chính sách PIN lần đầu."
+                                           wrapText="true" styleClass="operation-status, status-info"/>
                                     <VBox spacing="10.0" styleClass="form-card">
                                         <Label text="Xác thực PIN" styleClass="section-title"/>
                                         <Label text="PIN phải gồm đúng 6 chữ số và sẽ được xóa khỏi form sau thao tác."
@@ -166,9 +169,17 @@
                                                    styleClass="field-label"/>
                                             <PasswordField fx:id="newPinField" promptText="6 chữ số"
                                                            GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                                            <Label text="Xác nhận PIN mới" GridPane.rowIndex="2"
+                                                   styleClass="field-label"/>
+                                            <PasswordField fx:id="confirmPinField" promptText="Nhập lại PIN mới"
+                                                           GridPane.columnIndex="1" GridPane.rowIndex="2"/>
                                         </GridPane>
-                                        <Button text="Đổi PIN" onAction="#changePin"
-                                                maxWidth="180.0" styleClass="button, primary-button"/>
+                                        <HBox spacing="10">
+                                            <Button text="Đổi PIN" onAction="#changePin"
+                                                    maxWidth="180.0" styleClass="button, primary-button"/>
+                                            <Button text="Đối soát PIN đã đổi" onAction="#reconcilePinChange"
+                                                    styleClass="button, warning-button"/>
+                                        </HBox>
                                     </VBox>
                                 </VBox>
                             </content>

@@ -272,7 +272,8 @@ public final class LoanRepository {
         String sql = "SELECT s.id student_id, c.id card_id FROM students s JOIN cards c "
                 + "ON c.student_id = s.id JOIN trusted_card_keys k ON k.card_id = c.card_uid "
                 + "WHERE s.id = ? AND c.card_uid = ? AND s.status = 'ACTIVE' "
-                + "AND c.status = 'ACTIVE' AND k.key_status = 'ACTIVE' FOR UPDATE";
+                + "AND c.status = 'ACTIVE' AND c.must_change_pin = FALSE "
+                + "AND k.key_status = 'ACTIVE' FOR UPDATE";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setLong(1, studentId); statement.setBytes(2, cardUid);
             try (ResultSet result = statement.executeQuery()) {

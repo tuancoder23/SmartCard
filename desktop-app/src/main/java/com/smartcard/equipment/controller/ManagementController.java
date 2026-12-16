@@ -7,6 +7,8 @@ import com.smartcard.equipment.model.LoanItem;
 import com.smartcard.equipment.model.Student;
 import com.smartcard.equipment.model.UserAccount;
 import com.smartcard.equipment.model.SecurityAuditEntry;
+import com.smartcard.equipment.model.SmartCardRecord;
+import com.smartcard.equipment.card.CardService;
 import com.smartcard.equipment.service.EquipmentManagementService;
 import com.smartcard.equipment.service.LoanService;
 import com.smartcard.equipment.service.StudentManagementService;
@@ -23,6 +25,7 @@ import com.smartcard.equipment.security.Role;
 import com.smartcard.equipment.security.SessionManager;
 import com.smartcard.equipment.service.PasswordHasher;
 import com.smartcard.equipment.service.SecurityAuditService;
+import com.smartcard.equipment.service.CardLifecycleService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -52,6 +55,7 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.Button;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
 
 /** Database management tabs; all JDBC work runs off the JavaFX application thread. */
 public final class ManagementController {
@@ -64,6 +68,8 @@ public final class ManagementController {
     private UserManagementService users;
     private LoanService loans;
     private SecurityAuditService securityAudit;
+    private CardLifecycleService cards;
+    private CardService cardService;
     private SessionManager sessions;
     private AuthorizationService authorization;
     private BorrowAuthorizationContext borrowAuthorization;
@@ -80,6 +86,14 @@ public final class ManagementController {
     @FXML private Tab loansTab;
     @FXML private Tab usersTab;
     @FXML private Tab auditTab;
+    @FXML private Tab cardsTab;
+    @FXML private VBox cardAdminActions;
+    @FXML private TableView<SmartCardRecord> cardTable;
+    @FXML private TableColumn<SmartCardRecord, String> cardIdColumn;
+    @FXML private TableColumn<SmartCardRecord, String> cardStudentColumn;
+    @FXML private TableColumn<SmartCardRecord, String> cardStatusColumn;
+    @FXML private TableColumn<SmartCardRecord, String> cardPinColumn;
+    @FXML private TableColumn<SmartCardRecord, String> cardFingerprintColumn;
     @FXML private GridPane studentEditForm;
     @FXML private GridPane equipmentEditForm;
     @FXML private Button returnItemButton;
@@ -168,7 +182,8 @@ public final class ManagementController {
                 .addListener((observable, oldValue, value) -> loadLoanItems(value));
     }
 
-    public void configure(SessionManager sessions, AuthorizationService authorization) {
+    public void configure(SessionManager sessions, AuthorizationService authorization,
+            CardLifecycleService cards, CardService cardService) {
         this.sessions = sessions;
         this.authorization = authorization;
         this.students = new StudentManagementService(new StudentRepository(), authorization);
@@ -177,6 +192,8 @@ public final class ManagementController {
                 new SecurityAuditRepository(), new PasswordHasher());
         this.loans = new LoanService(new LoanRepository(), authorization, sessions, Clock.systemUTC());
         this.securityAudit = new SecurityAuditService(new SecurityAuditRepository(), authorization);
+        this.cards = cards;
+        this.cardService = cardService;
         var user = sessions.requireUser();
         loanHandlerField.setText(user.username());
         if (user.role() == Role.STUDENT) {
@@ -192,7 +209,10 @@ public final class ManagementController {
             studentEditForm.setDisable(true);
             managementTabs.getTabs().remove(usersTab);
             managementTabs.getTabs().remove(auditTab);
+            managementTabs.getTabs().remove(cardsTab);
         }
+        if (user.role() == Role.STUDENT) cardAdminActions.setVisible(false);
+        if (user.role() == Role.STUDENT) cardAdminActions.setManaged(false);
         refreshAll();
     }
 
@@ -280,17 +300,26 @@ public final class ManagementController {
                 new SimpleStringProperty(orEmpty(value.getValue().reasonCode())));
         auditTargetColumn.setCellValueFactory(value -> new SimpleStringProperty(
                 orEmpty(value.getValue().targetType()) + " " + orEmpty(value.getValue().targetId())));
+        cardIdColumn.setCellValueFactory(value -> new SimpleStringProperty(value.getValue().cardIdHex()));
+        cardStudentColumn.setCellValueFactory(value -> new SimpleStringProperty(
+                orEmpty(value.getValue().studentCode()) + " " + orEmpty(value.getValue().studentName())));
+        cardStatusColumn.setCellValueFactory(value -> new SimpleStringProperty(value.getValue().status()));
+        cardPinColumn.setCellValueFactory(value -> new SimpleStringProperty(
+                value.getValue().mustChangePin() ? "BẮT BUỘC ĐỔI" : "ĐÃ ĐỔI"));
+        cardFingerprintColumn.setCellValueFactory(value -> new SimpleStringProperty(
+                orEmpty(value.getValue().fingerprintHex())));
     }
 
     @FXML
     private void refreshAll() {
         if (sessions == null) return;
         execute(() -> {
-            databaseHealth.requireTask08Schema();
+            databaseHealth.requireTask09Schema();
             var role = sessions.requireUser().role();
             return new Snapshot(
                     students.findVisible(), equipment.findAll(),
                     role == Role.ADMIN ? users.findAll() : List.of(), loans.findAll(),
+                    role == Role.STAFF ? List.of() : cards.findVisible(),
                     role == Role.ADMIN ? securityAudit.findRecent() : List.of());
         },
                 snapshot -> {
@@ -298,9 +327,39 @@ public final class ManagementController {
                     equipmentTable.getItems().setAll(snapshot.equipment());
                     userTable.getItems().setAll(snapshot.users());
                     loanTable.getItems().setAll(snapshot.loans());
+                    cardTable.getItems().setAll(snapshot.cards());
                     auditTable.getItems().setAll(snapshot.audit());
                     setStatus("Đã tải dữ liệu quản lý từ MySQL.", false);
                 });
+    }
+
+    @FXML private void issueCard() {
+        Student student=requireSelected(studentTable,"Chọn sinh viên cần phát hành thẻ."); if(student==null)return;
+        execute(() -> { cards.issue(student,null,cardService,cardService.getConnectedReader()); return null; },
+                ignored -> { setStatus("Phát hành Smart Card thành công.",false); refreshAll(); });
+    }
+
+    @FXML private void replaceCard() {
+        Student student=requireSelected(studentTable,"Chọn sinh viên cần thay thẻ.");
+        SmartCardRecord old=requireSelected(cardTable,"Chọn thẻ ACTIVE/BLOCKED cần thay thế.");
+        if(student==null||old==null)return;
+        execute(() -> { cards.issue(student,old.id(),cardService,cardService.getConnectedReader()); return null; },
+                ignored -> { setStatus("Thay thế Smart Card thành công; thẻ cũ đã thu hồi.",false); refreshAll(); });
+    }
+
+    @FXML private void blockCard() {
+        SmartCardRecord card=requireSelected(cardTable,"Chọn thẻ cần khóa."); if(card==null)return;
+        execute(() -> { cards.block(card); return null; },ignored -> refreshAll());
+    }
+
+    @FXML private void revokeCard() {
+        SmartCardRecord card=requireSelected(cardTable,"Chọn thẻ cần thu hồi."); if(card==null)return;
+        execute(() -> { cards.revoke(card); return null; },ignored -> refreshAll());
+    }
+
+    @FXML private void reconcileIssuance() {
+        Student student=requireSelected(studentTable,"Chọn sinh viên của lần phát hành PENDING."); if(student==null)return;
+        execute(() -> { cards.reconcilePending(student,cardService); return null; },ignored -> refreshAll());
     }
 
     @FXML
@@ -667,6 +726,7 @@ public final class ManagementController {
             List<Equipment> equipment,
             List<UserAccount> users,
             List<Loan> loans,
+            List<SmartCardRecord> cards,
             List<SecurityAuditEntry> audit) {
     }
 }

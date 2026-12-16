@@ -194,6 +194,43 @@
                 </VBox>
             </Tab>
 
+            <Tab fx:id="cardsTab" text="Smart Card">
+                <BorderPane>
+                    <top>
+                        <VBox fx:id="cardAdminActions" spacing="8" styleClass="management-form">
+                            <Label text="Phát hành dùng sinh viên đang chọn ở tab Sinh viên và thẻ đang kết nối PC/SC."
+                                   wrapText="true" styleClass="section-description"/>
+                            <HBox spacing="8">
+                                <Button text="Phát hành thẻ mới" onAction="#issueCard"
+                                        styleClass="button, primary-button"/>
+                                <Button text="Thay thế thẻ đã chọn" onAction="#replaceCard"
+                                        styleClass="button, warning-button"/>
+                                <Button text="Khóa thẻ" onAction="#blockCard"
+                                        styleClass="button, warning-button"/>
+                                <Button text="Thu hồi thẻ" onAction="#revokeCard"
+                                        styleClass="button, danger-button"/>
+                                <Button text="Đối soát PENDING" onAction="#reconcileIssuance"
+                                        styleClass="button, secondary-button"/>
+                                <Button text="Làm mới" onAction="#refreshAll"
+                                        styleClass="button, secondary-button"/>
+                            </HBox>
+                        </VBox>
+                    </top>
+                    <center>
+                        <TableView fx:id="cardTable">
+                            <columns>
+                                <TableColumn fx:id="cardIdColumn" text="Card ID" prefWidth="150"/>
+                                <TableColumn fx:id="cardStudentColumn" text="Sinh viên" prefWidth="190"/>
+                                <TableColumn fx:id="cardStatusColumn" text="Trạng thái" prefWidth="95"/>
+                                <TableColumn fx:id="cardPinColumn" text="PIN lần đầu" prefWidth="130"/>
+                                <TableColumn fx:id="cardFingerprintColumn" text="SHA-256 fingerprint" prefWidth="410"/>
+                            </columns>
+                            <BorderPane.margin><Insets top="10"/></BorderPane.margin>
+                        </TableView>
+                    </center>
+                </BorderPane>
+            </Tab>
+
             <Tab fx:id="usersTab" text="Người dùng">
                 <BorderPane>
                     <top>

@@ -118,6 +118,36 @@ public final class RsaCardAuthenticationService {
         }
     }
 
+    /** Proves private-key possession during enrollment without trusting the presented key. */
+    public void verifyPossession(CardTransport transport, RsaCardIdentity identity)
+            throws CardOperationException, CardAuthenticationException {
+        if (identity == null) {
+            throw new CardAuthenticationException(
+                    "CARD_PUBLIC_KEY_INVALID", "Thiếu RSA identity để kiểm chứng phát hành.");
+        }
+        byte[] challenge = new byte[ApduCommands.RSA_CHALLENGE_BYTES];
+        byte[] signature = null;
+        try {
+            secureRandom.nextBytes(challenge);
+            signature = requireLength(
+                    transport.transmit("AUTHENTICATE_CHALLENGE",
+                            ApduCommands.authenticateChallenge(challenge))
+                            .requireSuccess("Xác minh challenge RSA"),
+                    ApduCommands.RSA_SIGNATURE_BYTES,
+                    "RSA signature");
+            if (!verify(identity, challenge, signature)) {
+                throw new CardAuthenticationException(
+                        "SIGNATURE_INVALID", "Chữ ký challenge của thẻ không hợp lệ.");
+            }
+        } catch (GeneralSecurityException exception) {
+            throw new CardAuthenticationException(
+                    "VERIFIER_ERROR", "Không thể xác minh chữ ký RSA trên Desktop.", exception);
+        } finally {
+            Arrays.fill(challenge, (byte) 0x00);
+            if (signature != null) Arrays.fill(signature, (byte) 0x00);
+        }
+    }
+
     private void reject(
             RsaCardIdentity identity,
             Long keyId,

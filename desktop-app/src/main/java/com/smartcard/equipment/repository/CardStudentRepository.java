@@ -17,6 +17,7 @@ public final class CardStudentRepository {
             String requestedStudentCode) throws DatabaseAccessException {
         String sql = "SELECT s.id, s.student_code FROM cards c JOIN students s "
                 + "ON s.id = c.student_id WHERE c.card_uid = ? AND c.status = 'ACTIVE' "
+                + "AND c.must_change_pin = FALSE "
                 + "AND s.status = 'ACTIVE' AND (? IS NULL OR s.id = ?) "
                 + "AND (? IS NULL OR s.student_code = ?)";
         try (Connection connection = connections.open();
@@ -33,6 +34,21 @@ public final class CardStudentRepository {
             }
         } catch (SQLException exception) {
             throw new DatabaseAccessException("Không thể kiểm tra liên kết Smart Card.", exception);
+        }
+    }
+
+    public void requirePinReady(byte[] cardId) throws DatabaseAccessException {
+        String sql = "SELECT must_change_pin FROM cards WHERE card_uid = ? AND status = 'ACTIVE'";
+        try (Connection connection = connections.open();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setBytes(1, cardId);
+            try (ResultSet result = statement.executeQuery()) {
+                if (!result.next()) throw new DatabaseAccessException("Smart Card không ACTIVE.");
+                if (result.getBoolean(1)) throw new DatabaseAccessException(
+                        "Smart Card bắt buộc đổi PIN lần đầu trước khi mượn thiết bị.");
+            }
+        } catch (SQLException exception) {
+            throw new DatabaseAccessException("Không thể kiểm tra chính sách PIN của thẻ.", exception);
         }
     }
 }

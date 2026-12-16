@@ -40,6 +40,7 @@ public final class CardBorrowAuthorizationService {
         try {
             CardAuthenticationResult rsaResult = rsa.authenticate(transport, readerName);
             cardId = rsaResult.getCardId();
+            cards.requirePinReady(cardId);
             transport.transmit("VERIFY_PIN", ApduCommands.verifyPin(pin))
                     .requireSuccess("Xác thực PIN để mượn thiết bị");
             Long requiredStudent = actor.role() == Role.STUDENT ? actor.studentId() : null;
